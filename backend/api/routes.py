@@ -1,7 +1,274 @@
-from fastapi import APIRouter
+from fastapi import APIRouter, Depends, HTTPException, status
+from sqlalchemy.orm import Session
+from fastapi.security import OAuth2PasswordBearer, OAuth2PasswordRequestForm
+from jose import JWTError, jwt
+from . import schemas, models, auth, database
+from datetime import timedelta, datetime, timezone
 
 router = APIRouter()
 
-@router.get("/hello")
-def say_hello():
-    return {"message": "Hello from the API router!"}
+oauth2_scheme = OAuth2PasswordBearer(tokenUrl="/api/auth/login")
+
+def get_current_user(token: str = Depends(oauth2_scheme), db: Session = Depends(database.get_db)):
+    credentials_exception = HTTPException(
+        status_code=status.HTTP_401_UNAUTHORIZED,
+        detail="Could not validate credentials",
+        headers={"WWW-Authenticate": "Bearer"},
+    )
+    try:
+        payload = jwt.decode(token, auth.SECRET_KEY, algorithms=[auth.ALGORITHM])
+        email: str = payload.get("sub")
+        if email is None:
+            raise credentials_exception
+    except JWTError:
+        raise credentials_exception
+    user = db.query(models.User).filter(models.User.email == email).first()
+    if user is None:
+        raise credentials_exception
+    return user
+
+@router.post("/auth/register", response_model=schemas.UserResponse)
+def register(user: schemas.UserCreate, db: Session = Depends(database.get_db)):
+    db_user = db.query(models.User).filter(models.User.email == user.email).first()
+    if db_user:
+        raise HTTPException(status_code=400, detail="Email already registered")
+    
+    hashed_password = auth.get_password_hash(user.password)
+    new_user = models.User(email=user.email, hashed_password=hashed_password, full_name=user.full_name)
+    db.add(new_user)
+    db.commit()
+    db.refresh(new_user)
+    return new_user
+
+@router.post("/auth/login", response_model=schemas.Token)
+def login(form_data: OAuth2PasswordRequestForm = Depends(), db: Session = Depends(database.get_db)):
+    user = db.query(models.User).filter(models.User.email == form_data.username).first()
+    if not user or not auth.verify_password(form_data.password, user.hashed_password):
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Incorrect email or password",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
+    access_token_expires = timedelta(minutes=auth.ACCESS_TOKEN_EXPIRE_MINUTES)
+    access_token = auth.create_access_token(
+        data={"sub": user.email}, expires_delta=access_token_expires
+    )
+    return {"access_token": access_token, "token_type": "bearer"}
+
+@router.get("/users/me", response_model=schemas.UserResponse)
+def read_users_me(current_user: models.User = Depends(get_current_user)):
+    return current_user
+
+@router.patch("/users/me/currency", response_model=schemas.UserResponse)
+def update_user_currency(currency_update: schemas.UserCurrencyUpdate, db: Session = Depends(database.get_db), current_user: models.User = Depends(get_current_user)):
+    current_user.currency = currency_update.currency
+    db.commit()
+    db.refresh(current_user)
+    return current_user
+
+@router.post("/accounts", response_model=schemas.AccountResponse)
+def create_account(account: schemas.AccountCreate, db: Session = Depends(database.get_db), current_user: models.User = Depends(get_current_user)):
+    db_account = models.Account(**account.model_dump(), user_id=current_user.id)
+    db.add(db_account)
+    db.commit()
+    db.refresh(db_account)
+    return db_account
+
+@router.get("/accounts", response_model=list[schemas.AccountResponse])
+def get_accounts(db: Session = Depends(database.get_db), current_user: models.User = Depends(get_current_user)):
+    return db.query(models.Account).filter(models.Account.user_id == current_user.id).all()
+
+@router.put("/accounts/{account_id}", response_model=schemas.AccountResponse)
+def update_account(account_id: int, account_update: schemas.AccountUpdate, db: Session = Depends(database.get_db), current_user: models.User = Depends(get_current_user)):
+    account = db.query(models.Account).filter(models.Account.id == account_id, models.Account.user_id == current_user.id).first()
+    if not account:
+        raise HTTPException(status_code=404, detail="Account not found")
+    
+    update_data = account_update.model_dump(exclude_unset=True)
+    for key, value in update_data.items():
+        setattr(account, key, value)
+        
+    db.commit()
+    db.refresh(account)
+    return account
+
+@router.delete("/accounts/{account_id}")
+def delete_account(account_id: int, db: Session = Depends(database.get_db), current_user: models.User = Depends(get_current_user)):
+    account = db.query(models.Account).filter(models.Account.id == account_id, models.Account.user_id == current_user.id).first()
+    if not account:
+        raise HTTPException(status_code=404, detail="Account not found")
+        
+    # Delete associated transactions
+    db.query(models.Transaction).filter(models.Transaction.account_id == account_id).delete()
+    
+    # Delete associated recurring transactions
+    db.query(models.RecurringTransaction).filter(
+        (models.RecurringTransaction.account_id == account_id) | 
+        (models.RecurringTransaction.to_account_id == account_id)
+    ).delete()
+    
+    db.delete(account)
+    db.commit()
+    return {"message": "Account deleted successfully"}
+
+
+@router.post("/transactions", response_model=schemas.TransactionResponse)
+def create_transaction(transaction: schemas.TransactionCreate, db: Session = Depends(database.get_db), current_user: models.User = Depends(get_current_user)):
+    db_transaction = models.Transaction(**transaction.model_dump(), user_id=current_user.id)
+    db.add(db_transaction)
+    db.commit()
+    db.refresh(db_transaction)
+    return db_transaction
+
+@router.get("/transactions", response_model=list[schemas.TransactionResponse])
+def get_transactions(skip: int = 0, limit: int = 100, db: Session = Depends(database.get_db), current_user: models.User = Depends(get_current_user)):
+    transactions = db.query(models.Transaction).filter(models.Transaction.user_id == current_user.id).order_by(models.Transaction.date.desc()).offset(skip).limit(limit).all()
+    return transactions
+
+@router.put("/transactions/{transaction_id}", response_model=schemas.TransactionResponse)
+def update_transaction(transaction_id: int, transaction_update: schemas.TransactionUpdate, db: Session = Depends(database.get_db), current_user: models.User = Depends(get_current_user)):
+    transaction = db.query(models.Transaction).filter(models.Transaction.id == transaction_id, models.Transaction.user_id == current_user.id).first()
+    if not transaction:
+        raise HTTPException(status_code=404, detail="Transaction not found")
+    
+    update_data = transaction_update.model_dump(exclude_unset=True)
+    for key, value in update_data.items():
+        setattr(transaction, key, value)
+        
+    db.commit()
+    db.refresh(transaction)
+    return transaction
+
+@router.delete("/transactions/{transaction_id}")
+def delete_transaction(transaction_id: int, db: Session = Depends(database.get_db), current_user: models.User = Depends(get_current_user)):
+    transaction = db.query(models.Transaction).filter(models.Transaction.id == transaction_id, models.Transaction.user_id == current_user.id).first()
+    if not transaction:
+        raise HTTPException(status_code=404, detail="Transaction not found")
+    db.delete(transaction)
+    db.commit()
+    return {"message": "Transaction deleted successfully"}
+
+@router.post("/transfers")
+def create_transfer(transfer: schemas.TransferCreate, db: Session = Depends(database.get_db), current_user: models.User = Depends(get_current_user)):
+    from_acc = db.query(models.Account).filter(models.Account.id == transfer.from_account_id, models.Account.user_id == current_user.id).first()
+    to_acc = db.query(models.Account).filter(models.Account.id == transfer.to_account_id, models.Account.user_id == current_user.id).first()
+    
+    if not from_acc or not to_acc:
+        raise HTTPException(status_code=404, detail="One or both accounts not found")
+        
+    date_to_use = transfer.date if transfer.date else datetime.now(timezone.utc)
+    
+    tx = models.Transaction(
+        amount=transfer.amount,
+        type="transfer",
+        category="Internal Transfer",
+        description=transfer.description or f"Transfer from {from_acc.name} to {to_acc.name}",
+        date=date_to_use,
+        user_id=current_user.id,
+        account_id=from_acc.id,
+        to_account_id=to_acc.id
+    )
+    
+    db.add(tx)
+    db.commit()
+    return {"message": "Transfer successful"}
+
+@router.get("/recurring", response_model=list[schemas.RecurringTransactionResponse])
+def get_recurring_transactions(db: Session = Depends(database.get_db), current_user: models.User = Depends(get_current_user)):
+    return db.query(models.RecurringTransaction).filter(models.RecurringTransaction.user_id == current_user.id).all()
+
+@router.post("/recurring", response_model=schemas.RecurringTransactionResponse)
+def create_recurring_transaction(recurring: schemas.RecurringTransactionCreate, db: Session = Depends(database.get_db), current_user: models.User = Depends(get_current_user)):
+    db_recurring = models.RecurringTransaction(**recurring.dict(), user_id=current_user.id)
+    db.add(db_recurring)
+    db.commit()
+    db.refresh(db_recurring)
+    return db_recurring
+
+@router.delete("/recurring/{recurring_id}")
+def delete_recurring_transaction(recurring_id: int, db: Session = Depends(database.get_db), current_user: models.User = Depends(get_current_user)):
+    recurring = db.query(models.RecurringTransaction).filter(models.RecurringTransaction.id == recurring_id, models.RecurringTransaction.user_id == current_user.id).first()
+    if not recurring:
+        raise HTTPException(status_code=404, detail="Recurring transaction not found")
+    db.delete(recurring)
+    db.commit()
+    return {"message": "Recurring transaction deleted successfully"}
+
+@router.get("/finance/summary")
+def get_finance_summary(db: Session = Depends(database.get_db), current_user: models.User = Depends(get_current_user)):
+    transactions = db.query(models.Transaction).filter(models.Transaction.user_id == current_user.id).all()
+    
+    total_income = sum(t.amount for t in transactions if t.type == 'income' and t.category != 'Initial Balance')
+    total_expense = sum(t.amount for t in transactions if t.type == 'expense')
+    
+    # Calculate Per-Account Balances First
+    account_balances = []
+    accounts = db.query(models.Account).filter(models.Account.user_id == current_user.id).all()
+    
+    for acc in accounts:
+        acc_txs = [t for t in transactions if t.account_id == acc.id]
+        to_acc_txs = [t for t in transactions if t.to_account_id == acc.id]
+        
+        acc_inflows = sum(t.amount for t in acc_txs if t.type in ['income', 'investment_withdrawn', 'loan_repaid', 'initial_investment', 'initial_loan_given']) + \
+                      sum(t.amount for t in to_acc_txs if t.type == 'transfer')
+        acc_outflows = sum(t.amount for t in acc_txs if t.type in ['expense', 'investment', 'loan_given', 'transfer'])
+        
+        account_balances.append({
+            "id": acc.id,
+            "name": acc.name,
+            "type": acc.type,
+            "asset_class": acc.asset_class,
+            "asset_subclass": acc.asset_subclass,
+            "balance": acc_inflows - acc_outflows
+        })
+        
+    liquid_balance = sum(acc['balance'] for acc in account_balances if acc['type'] in ['bank', 'cash', 'credit'])
+    
+    invested_accounts_balance = sum(acc['balance'] for acc in account_balances if acc['type'] == 'investment')
+    legacy_invested = sum(t.amount for t in transactions if t.type in ['investment', 'initial_investment']) - sum(t.amount for t in transactions if t.type == 'investment_withdrawn')
+    total_invested = invested_accounts_balance + legacy_invested
+    
+    total_lent = sum(t.amount for t in transactions if t.type in ['loan_given', 'initial_loan_given']) - sum(t.amount for t in transactions if t.type == 'loan_repaid')
+    
+    net_worth = liquid_balance + total_invested + total_lent
+    
+    monthly_data = {}
+    daily_data = {}
+    inv_acc_ids = {a.id for a in accounts if a.type == 'investment'}
+
+    for t in transactions:
+        if t.category == 'Initial Balance' and t.type != 'initial_investment':
+            continue
+            
+        month = t.date.strftime('%Y-%m')
+        day = t.date.strftime('%Y-%m-%d')
+        
+        if month not in monthly_data:
+            monthly_data[month] = {"month": month, "income": 0, "expense": 0, "investment": 0}
+        if day not in daily_data:
+            daily_data[day] = {"day": day, "income": 0, "expense": 0, "investment": 0}
+            
+        if t.type == 'income':
+            monthly_data[month]["income"] += t.amount
+            daily_data[day]["income"] += t.amount
+        elif t.type == 'expense':
+            monthly_data[month]["expense"] += t.amount
+            daily_data[day]["expense"] += t.amount
+        elif (t.type == 'transfer' and t.to_account_id in inv_acc_ids) or t.type in ['investment', 'initial_investment']:
+            monthly_data[month]["investment"] += t.amount
+            daily_data[day]["investment"] += t.amount
+
+    monthly_list = sorted(monthly_data.values(), key=lambda x: x["month"])
+    daily_list = sorted(daily_data.values(), key=lambda x: x["day"])
+    
+    return {
+        "total_income": total_income,
+        "total_expense": total_expense,
+        "liquid_balance": liquid_balance,
+        "net_worth": net_worth,
+        "total_invested": total_invested,
+        "total_lent": total_lent,
+        "accounts": account_balances,
+        "monthly": monthly_list,
+        "daily": daily_list
+    }
