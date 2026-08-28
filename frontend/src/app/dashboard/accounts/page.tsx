@@ -162,7 +162,9 @@ function AddAccountDialog({ onAdd, accounts }: { onAdd: () => void, accounts: an
 
   useEffect(() => {
     if (open) {
-      setSipStartDate(new Date().toISOString().split('T')[0]);
+      const nextMonth = new Date();
+      nextMonth.setMonth(nextMonth.getMonth() + 1);
+      setSipStartDate(nextMonth.toISOString().split('T')[0]);
     }
   }, [open]);
 
@@ -394,7 +396,9 @@ function EditAccountDialog({ account, onEdit, accounts, recurring }: { account: 
     setAssetSubclass(account.asset_subclass || "");
     
     if (open && !existingSip && investmentStyle === "sip" && !sipStartDate) {
-      setSipStartDate(new Date().toISOString().split('T')[0]);
+      const nextMonth = new Date();
+      nextMonth.setMonth(nextMonth.getMonth() + 1);
+      setSipStartDate(nextMonth.toISOString().split('T')[0]);
     }
   }, [account, open, existingSip, investmentStyle, sipStartDate]);
 

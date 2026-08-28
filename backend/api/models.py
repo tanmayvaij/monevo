@@ -11,10 +11,12 @@ class User(Base):
     hashed_password = Column(String)
     full_name = Column(String)
     currency = Column(String, default="USD", server_default="USD")
+    email_notifications_enabled = Column(Boolean, default=True, server_default="1")
 
     transactions = relationship("Transaction", back_populates="owner")
     accounts = relationship("Account", back_populates="owner")
     recurring_transactions = relationship("RecurringTransaction", back_populates="owner")
+    tasks = relationship("Task", back_populates="owner")
 
 
 class Account(Base):
@@ -66,3 +68,28 @@ class RecurringTransaction(Base):
     owner = relationship("User", back_populates="recurring_transactions")
     account = relationship("Account", foreign_keys=[account_id])
     to_account = relationship("Account", foreign_keys=[to_account_id])
+
+class Task(Base):
+    __tablename__ = "tasks"
+    
+    id = Column(Integer, primary_key=True, index=True)
+    title = Column(String, nullable=False)
+    description = Column(String, nullable=True)
+    due_date = Column(DateTime(timezone=True), nullable=True)
+    is_completed = Column(Boolean, default=False)
+    
+    user_id = Column(Integer, ForeignKey("users.id"), nullable=False)
+    owner = relationship("User", back_populates="tasks")
+
+class SentEmail(Base):
+    __tablename__ = "sent_emails"
+    
+    id = Column(Integer, primary_key=True, index=True)
+    to_email = Column(String, nullable=False)
+    subject = Column(String, nullable=False)
+    body = Column(String, nullable=False) # Store the HTML or plain text body
+    sent_at = Column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc))
+    resend_id = Column(String, nullable=True)
+    user_id = Column(Integer, ForeignKey("users.id"))
+    
+    user = relationship("User")

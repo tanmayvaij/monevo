@@ -1,6 +1,6 @@
 "use client"
 
-import { Home, Wallet, Settings, Landmark } from "lucide-react"
+import { Home, Wallet, Settings, Landmark, Sparkles, CheckSquare, Mail } from "lucide-react"
 import {
   Sidebar,
   SidebarContent,
@@ -16,22 +16,28 @@ import {
 import Link from "next/link"
 import { usePathname } from "next/navigation"
 
-const items = [
+const itemGroups = [
   {
-    title: "Overview",
-    url: "/dashboard",
-    icon: Home,
+    label: "Finance",
+    items: [
+      { title: "Overview", url: "/dashboard", icon: Home },
+      { title: "Accounts", url: "/dashboard/accounts", icon: Wallet },
+    ]
   },
   {
-    title: "Accounts",
-    url: "/dashboard/accounts",
-    icon: Wallet,
+    label: "Productivity",
+    items: [
+      { title: "Tasks", url: "/dashboard/tasks", icon: CheckSquare },
+      { title: "Mailbox", url: "/dashboard/mail", icon: Mail },
+    ]
   },
   {
-    title: "Settings",
-    url: "/dashboard/settings",
-    icon: Settings,
-  },
+    label: "Workspace",
+    items: [
+      { title: "AI Assistant", url: "/dashboard/assistant", icon: Sparkles },
+      { title: "Settings", url: "/dashboard/settings", icon: Settings },
+    ]
+  }
 ]
 
 export function AppSidebar() {
@@ -46,28 +52,30 @@ export function AppSidebar() {
         </div>
       </SidebarHeader>
       <SidebarContent>
-        <SidebarGroup>
-          <SidebarGroupLabel>Menu</SidebarGroupLabel>
-          <SidebarGroupContent>
-            <SidebarMenu>
-              {items.map((item) => {
-                const isOverview = item.url === '/dashboard';
-                const active = isOverview 
-                  ? pathname === item.url 
-                  : (pathname === item.url || pathname.startsWith(item.url + "/"));
-                  
-                return (
-                  <SidebarMenuItem key={item.title}>
-                    <SidebarMenuButton render={<Link href={item.url} />} isActive={active}>
-                      <item.icon />
-                      <span>{item.title}</span>
-                    </SidebarMenuButton>
-                  </SidebarMenuItem>
-                );
-              })}
-            </SidebarMenu>
-          </SidebarGroupContent>
-        </SidebarGroup>
+        {itemGroups.map((group) => (
+          <SidebarGroup key={group.label}>
+            <SidebarGroupLabel>{group.label}</SidebarGroupLabel>
+            <SidebarGroupContent>
+              <SidebarMenu>
+                {group.items.map((item) => {
+                  const isOverview = item.url === '/dashboard';
+                  const active = isOverview 
+                    ? pathname === item.url 
+                    : (pathname === item.url || pathname.startsWith(item.url + "/"));
+                    
+                  return (
+                    <SidebarMenuItem key={item.title}>
+                      <SidebarMenuButton render={<Link href={item.url} />} isActive={active}>
+                        <item.icon />
+                        <span>{item.title}</span>
+                      </SidebarMenuButton>
+                    </SidebarMenuItem>
+                  );
+                })}
+              </SidebarMenu>
+            </SidebarGroupContent>
+          </SidebarGroup>
+        ))}
       </SidebarContent>
       <SidebarRail />
     </Sidebar>

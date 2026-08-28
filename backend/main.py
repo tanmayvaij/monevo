@@ -1,8 +1,26 @@
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
-from api.routes import router
+from sqlalchemy.orm import Session
+from datetime import datetime
+from apscheduler.triggers.cron import CronTrigger
+from api import routes, database, models, auth, ai, tasks, mail, mail_routes
+from api.database import get_db
 from api.scheduler import start_scheduler
 from contextlib import asynccontextmanager
+
+@asynccontextmanager
+async def run_daily_jobs():
+    print(f"[{datetime.now()}] Running daily jobs (Recurring TXs and Task Emails)...")
+    db: Session = next(get_db())
+    
+    # 1. Handle Recurring Transactions
+    try:
+        active_recurring = db.query(models.RecurringTransaction).filter(
+            models.RecurringTransaction.is_active == True
+        ).all()
+        # ... logic continues inside
+    finally:
+        db.close()
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
@@ -21,7 +39,10 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-app.include_router(router, prefix="/api")
+app.include_router(routes.router, prefix="/api", tags=["api"])
+app.include_router(ai.router, prefix="/api", tags=["ai"])
+app.include_router(tasks.router, prefix="/api", tags=["tasks"])
+app.include_router(mail_routes.router, prefix="/api/mail", tags=["mail"])
 
 @app.get("/")
 def read_root():

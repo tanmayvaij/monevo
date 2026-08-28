@@ -11,13 +11,15 @@ class UserResponse(BaseModel):
     id: int
     email: EmailStr
     full_name: str
-    currency: str
+    currency: Optional[str] = "USD"
+    email_notifications_enabled: bool = True
 
     class Config:
         from_attributes = True
 
-class UserCurrencyUpdate(BaseModel):
-    currency: str
+class UserPreferencesUpdate(BaseModel):
+    currency: Optional[str] = None
+    email_notifications_enabled: Optional[bool] = None
 
 class AccountCreate(BaseModel):
     name: str
@@ -91,5 +93,45 @@ class RecurringTransactionResponse(RecurringTransactionCreate):
     start_date: datetime
     is_active: bool
 
+    class Config:
+        from_attributes = True
+
+# --- TASKS ---
+class TaskBase(BaseModel):
+    title: str
+    description: Optional[str] = None
+    due_date: Optional[datetime] = None
+    is_completed: bool = False
+
+class TaskCreate(TaskBase):
+    pass
+
+class TaskUpdate(BaseModel):
+    title: Optional[str] = None
+    description: Optional[str] = None
+    due_date: Optional[datetime] = None
+    is_completed: Optional[bool] = None
+
+class TaskResponse(TaskBase):
+    id: int
+    user_id: int
+
+    class Config:
+        from_attributes = True
+
+class SentEmailBase(BaseModel):
+    to_email: EmailStr
+    subject: str
+    body: str
+
+class SentEmailCreate(SentEmailBase):
+    pass
+
+class SentEmailResponse(SentEmailBase):
+    id: int
+    sent_at: datetime
+    resend_id: Optional[str] = None
+    user_id: int
+    
     class Config:
         from_attributes = True

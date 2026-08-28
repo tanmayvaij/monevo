@@ -5,6 +5,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Label } from "@/components/ui/label";
 import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Switch } from "@/components/ui/switch";
 import api from "@/lib/api";
 
 const CURRENCIES = [
@@ -19,6 +20,7 @@ const CURRENCIES = [
 
 export default function SettingsPage() {
   const [currency, setCurrency] = useState("");
+  const [emailNotificationsEnabled, setEmailNotificationsEnabled] = useState(true);
   const [loading, setLoading] = useState(false);
   const [initialLoading, setInitialLoading] = useState(true);
   const [success, setSuccess] = useState(false);
@@ -28,6 +30,7 @@ export default function SettingsPage() {
       try {
         const res = await api.get("/users/me");
         setCurrency(res.data.currency || "USD");
+        setEmailNotificationsEnabled(res.data.email_notifications_enabled ?? true);
       } catch (err) {
         console.error(err);
       } finally {
@@ -41,7 +44,10 @@ export default function SettingsPage() {
     setLoading(true);
     setSuccess(false);
     try {
-      await api.patch("/users/me/currency", { currency });
+      await api.patch("/users/me/preferences", { 
+        currency,
+        email_notifications_enabled: emailNotificationsEnabled
+      });
       setSuccess(true);
       setTimeout(() => setSuccess(false), 3000);
       
@@ -85,6 +91,19 @@ export default function SettingsPage() {
             <p className="text-sm text-muted-foreground">
               This will update how amounts are formatted across the entire dashboard.
             </p>
+          </div>
+          
+          <div className="flex items-center justify-between border rounded-lg p-4">
+            <div className="space-y-0.5">
+              <Label className="text-base">Email Notifications</Label>
+              <p className="text-sm text-muted-foreground">
+                Receive daily task reminders and weekly financial summaries.
+              </p>
+            </div>
+            <Switch 
+              checked={emailNotificationsEnabled} 
+              onCheckedChange={setEmailNotificationsEnabled} 
+            />
           </div>
           
           <Button onClick={handleSave} disabled={loading}>

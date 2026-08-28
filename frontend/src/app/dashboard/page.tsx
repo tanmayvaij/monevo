@@ -7,9 +7,9 @@ import { AddTransactionDialog } from "@/components/AddTransactionDialog";
 import { EditTransactionDialog } from "@/components/EditTransactionDialog";
 import { TransferDialog } from "@/components/TransferDialog";
 import { InitialBalanceModal } from "@/components/InitialBalanceModal";
-import { ArrowDownRight, ArrowUpRight, ArrowRight, DollarSign, Trash2, Wallet, BarChart2, LineChart as LineChartIcon } from "lucide-react";
+import { ArrowDownRight, ArrowUpRight, ArrowRight, DollarSign, Trash2, Wallet, BarChart2, LineChart as LineChartIcon, CheckSquare, Calendar } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { format } from "date-fns";
+import { format, isSameDay } from "date-fns";
 import api from "@/lib/api";
 import useSWR, { mutate } from "swr";
 import fetcher from "@/lib/fetcher";
@@ -21,8 +21,9 @@ export default function DashboardPage() {
   const { data: user, isLoading: loadingUser } = useSWR('/users/me', fetcher);
   const { data: accounts = [], isLoading: loadingAccounts } = useSWR('/accounts', fetcher);
   const { data: recurring = [], isLoading: loadingRecurring } = useSWR('/recurring', fetcher);
+  const { data: tasks = [], isLoading: loadingTasks } = useSWR('/tasks', fetcher);
 
-  const loading = loadingSummary || loadingTx || loadingUser || loadingAccounts || loadingRecurring;
+  const loading = loadingSummary || loadingTx || loadingUser || loadingAccounts || loadingRecurring || loadingTasks;
 
   const handleDelete = async (id: number) => {
     try {
@@ -77,6 +78,8 @@ export default function DashboardPage() {
     });
   }
   const monthlyAllocations = Array.from(monthlyAllocationsMap.entries()).map(([name, amount]) => ({ name, amount }));
+
+  const todayTasks = tasks.filter((t: any) => t.due_date && isSameDay(new Date(t.due_date), new Date()) && !t.is_completed);
 
   return (
     <div className="space-y-8">
@@ -135,8 +138,44 @@ export default function DashboardPage() {
         </Card>
       </div>
 
+      {/* Today's Tasks & Accounts Row */}
+      <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4 mb-8">
+        
+        {/* Today's Tasks Card */}
+        <Card className="col-span-1 lg:col-span-2">
+          <CardHeader className="flex flex-row items-center justify-between pb-2">
+            <div>
+              <CardTitle>Today's Tasks</CardTitle>
+              <CardDescription>What needs your attention today</CardDescription>
+            </div>
+            <Calendar className="w-4 h-4 text-muted-foreground" />
+          </CardHeader>
+          <CardContent>
+            {todayTasks.length > 0 ? (
+              <div className="space-y-3 mt-4">
+                {todayTasks.slice(0, 4).map((task: any) => (
+                  <div key={task.id} className="flex items-center gap-2 p-2 bg-muted/30 rounded border">
+                    <CheckSquare className="w-4 h-4 text-blue-500" />
+                    <span className="text-sm font-medium flex-1 truncate">{task.title}</span>
+                  </div>
+                ))}
+                {todayTasks.length > 4 && (
+                  <div className="text-xs text-muted-foreground text-center pt-2">
+                    +{todayTasks.length - 4} more tasks
+                  </div>
+                )}
+              </div>
+            ) : (
+              <div className="flex flex-col items-center justify-center py-6 text-muted-foreground">
+                <CheckSquare className="w-8 h-8 opacity-20 mb-2" />
+                <span className="text-sm">No tasks due today!</span>
+              </div>
+            )}
+          </CardContent>
+        </Card>
+
         {summary.accounts && summary.accounts.length > 0 && (
-          <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4 mb-8">
+          <>
             {summary.accounts.map((acc: any) => (
               <Card key={acc.id || 'main'} className="bg-secondary/20">
                 <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
@@ -153,8 +192,9 @@ export default function DashboardPage() {
                 </CardContent>
               </Card>
             ))}
-          </div>
+          </>
         )}
+      </div>
 
       <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-7 mb-8">
         <Card className="col-span-1 lg:col-span-4">

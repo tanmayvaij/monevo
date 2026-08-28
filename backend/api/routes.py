@@ -59,9 +59,12 @@ def login(form_data: OAuth2PasswordRequestForm = Depends(), db: Session = Depend
 def read_users_me(current_user: models.User = Depends(get_current_user)):
     return current_user
 
-@router.patch("/users/me/currency", response_model=schemas.UserResponse)
-def update_user_currency(currency_update: schemas.UserCurrencyUpdate, db: Session = Depends(database.get_db), current_user: models.User = Depends(get_current_user)):
-    current_user.currency = currency_update.currency
+@router.patch("/users/me/preferences", response_model=schemas.UserResponse)
+def update_user_preferences(prefs: schemas.UserPreferencesUpdate, db: Session = Depends(database.get_db), current_user: models.User = Depends(get_current_user)):
+    if prefs.currency is not None:
+        current_user.currency = prefs.currency
+    if prefs.email_notifications_enabled is not None:
+        current_user.email_notifications_enabled = prefs.email_notifications_enabled
     db.commit()
     db.refresh(current_user)
     return current_user
