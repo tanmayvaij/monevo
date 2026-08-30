@@ -20,8 +20,21 @@ export function EditTransactionDialog({ transaction, onUpdate }: EditTransaction
   const [amount, setAmount] = useState(transaction.amount.toString());
   const [category, setCategory] = useState(transaction.category);
   const [description, setDescription] = useState(transaction.description || "");
-  const [accountId, setAccountId] = useState(transaction.account_id ? transaction.account_id.toString() : "");
+  const [date, setDate] = useState(transaction.date ? transaction.date.split('T')[0] : new Date(new Date().getTime() - new Date().getTimezoneOffset() * 60000).toISOString().split('T')[0]);
+  const [accountId, setAccountId] = useState(transaction.account_id?.toString() || "");
+  const [toAccountId, setToAccountId] = useState(transaction.to_account_id?.toString() || "");
   const [accounts, setAccounts] = useState<any[]>([]);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    setType(transaction.type);
+    setAmount(transaction.amount.toString());
+    setCategory(transaction.category);
+    setDescription(transaction.description || "");
+    setDate(transaction.date ? transaction.date.split('T')[0] : new Date(new Date().getTime() - new Date().getTimezoneOffset() * 60000).toISOString().split('T')[0]);
+    setAccountId(transaction.account_id?.toString() || "");
+    setToAccountId(transaction.to_account_id?.toString() || "");
+  }, [transaction]);
 
   useEffect(() => {
     const fetchAccounts = async () => {
@@ -40,22 +53,28 @@ export function EditTransactionDialog({ transaction, onUpdate }: EditTransaction
     setAmount(transaction.amount.toString());
     setCategory(transaction.category);
     setDescription(transaction.description || "");
+    setDate(transaction.date ? transaction.date.split('T')[0] : new Date(new Date().getTime() - new Date().getTimezoneOffset() * 60000).toISOString().split('T')[0]);
+    setAccountId(transaction.account_id ? transaction.account_id.toString() : "");
   }, [transaction, open]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    setError(null);
     try {
       await api.put(`/transactions/${transaction.id}`, {
         type,
         amount: parseFloat(amount),
         category,
         description,
+        date: new Date(date).toISOString(),
         account_id: accountId ? parseInt(accountId) : null,
+        to_account_id: (type === 'investment' || type === 'transfer') && toAccountId ? parseInt(toAccountId) : null,
       });
       setOpen(false);
       onUpdate();
-    } catch (err) {
+    } catch (err: any) {
       console.error(err);
+      setError(err.response?.data?.detail || "Failed to update transaction. Please try again.");
     }
   };
 
@@ -100,16 +119,43 @@ export function EditTransactionDialog({ transaction, onUpdate }: EditTransaction
                   </SelectValue>
                 </SelectTrigger>
                 <SelectContent>
-                  {accounts.map(acc => (
-                    <SelectItem key={acc.id} value={acc.id.toString()}>{acc.name}</SelectItem>
+                  {accounts
+                    .filter(acc => type === 'initial_investment' ? acc.type === 'investment' : acc.type !== 'investment')
+                    .map(acc => (
+                      <SelectItem key={acc.id} value={acc.id.toString()}>{acc.name}</SelectItem>
                   ))}
                 </SelectContent>
               </Select>
             </div>
           )}
+
+          {(type === 'investment' || type === 'transfer') && (
+            <div className="space-y-2">
+              <Label htmlFor={`to_account-${transaction.id}`}>Destination Account</Label>
+              <Select value={toAccountId} onValueChange={(val) => { if (val) setToAccountId(val); }}>
+                <SelectTrigger>
+                  <SelectValue placeholder="Select destination">
+                    {accounts.find(a => a.id.toString() === toAccountId)?.name}
+                  </SelectValue>
+                </SelectTrigger>
+                <SelectContent>
+                  {accounts
+                    .filter(acc => type === 'investment' ? acc.type === 'investment' : acc.id.toString() !== accountId)
+                    .map(acc => (
+                      <SelectItem key={acc.id} value={acc.id.toString()}>{acc.name}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+          )}
+
           <div className="space-y-2">
             <Label htmlFor={`amount-${transaction.id}`}>Amount</Label>
             <Input id={`amount-${transaction.id}`} type="number" step="0.01" value={amount} onChange={(e) => setAmount(e.target.value)} required />
+          </div>
+          <div className="space-y-2">
+            <Label htmlFor={`date-${transaction.id}`}>Date</Label>
+            <Input id={`date-${transaction.id}`} type="date" value={date} onChange={(e) => setDate(e.target.value)} required />
           </div>
           <div className="space-y-2">
             <Label htmlFor={`category-${transaction.id}`}>Category</Label>
@@ -119,7 +165,8 @@ export function EditTransactionDialog({ transaction, onUpdate }: EditTransaction
             <Label htmlFor={`description-${transaction.id}`}>Description (Optional)</Label>
             <Input id={`description-${transaction.id}`} value={description} onChange={(e) => setDescription(e.target.value)} />
           </div>
-          <Button type="submit" className="w-full">Save Changes</Button>
+          {error && <p className="text-sm text-destructive font-medium">{error}</p>}
+          <Button type="submit" className="w-full">Update Transaction</Button>
         </form>
       </DialogContent>
     </Dialog>

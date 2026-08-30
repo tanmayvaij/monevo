@@ -88,6 +88,37 @@ def update_account(account_id: int, account_update: schemas.AccountUpdate, db: S
         raise HTTPException(status_code=404, detail="Account not found")
     
     update_data = account_update.model_dump(exclude_unset=True)
+    
+    if 'balance' in update_data:
+        target_balance = update_data.pop('balance')
+        balance_date = update_data.pop('balance_date', None)
+        if not balance_date:
+            from datetime import datetime, timezone
+            balance_date = datetime.now(timezone.utc)
+            
+        # Calculate current balance
+        transactions = db.query(models.Transaction).filter(models.Transaction.user_id == current_user.id).all()
+        acc_txs = [t for t in transactions if t.account_id == account.id]
+        to_acc_txs = [t for t in transactions if t.to_account_id == account.id]
+        
+        acc_inflows = sum(t.amount for t in acc_txs if t.type in ['income', 'investment_withdrawn', 'loan_repaid', 'initial_investment', 'initial_loan_given', 'opening_balance']) + \
+                      sum(t.amount for t in to_acc_txs if t.type in ['transfer', 'investment'])
+        acc_outflows = sum(t.amount for t in acc_txs if t.type in ['expense', 'investment', 'loan_given', 'transfer'])
+        
+        current_balance = acc_inflows - acc_outflows
+        difference = target_balance - current_balance
+        
+        opening_tx = db.query(models.Transaction).filter(
+            models.Transaction.account_id == account.id,
+            models.Transaction.type.in_(['opening_balance', 'initial_investment', 'initial_loan_given'])
+        ).first()
+
+        if opening_tx:
+            if abs(difference) > 0.001:
+                opening_tx.amount += difference
+            if balance_date:
+                opening_tx.date = balance_date
+            
     for key, value in update_data.items():
         setattr(account, key, value)
         
@@ -115,8 +146,31 @@ def delete_account(account_id: int, db: Session = Depends(database.get_db), curr
     return {"message": "Account deleted successfully"}
 
 
+def check_transaction_date_validity(db: Session, tx_date: datetime, account_id: int, to_account_id: int = None, tx_type: str = None):
+    if tx_type == 'opening_balance':
+        return
+    if not tx_date:
+        tx_date = datetime.now(timezone.utc)
+    
+    if account_id:
+        opening_tx = db.query(models.Transaction).filter(
+            models.Transaction.account_id == account_id,
+            models.Transaction.type == 'opening_balance'
+        ).first()
+        if opening_tx and tx_date.date() < opening_tx.date.date():
+            raise HTTPException(status_code=400, detail="Transaction date cannot be earlier than the account's opening balance date.")
+            
+    if to_account_id:
+        opening_tx = db.query(models.Transaction).filter(
+            models.Transaction.account_id == to_account_id,
+            models.Transaction.type == 'opening_balance'
+        ).first()
+        if opening_tx and tx_date.date() < opening_tx.date.date():
+            raise HTTPException(status_code=400, detail="Transaction date cannot be earlier than the destination account's opening balance date.")
+
 @router.post("/transactions", response_model=schemas.TransactionResponse)
 def create_transaction(transaction: schemas.TransactionCreate, db: Session = Depends(database.get_db), current_user: models.User = Depends(get_current_user)):
+    check_transaction_date_validity(db, transaction.date, transaction.account_id, getattr(transaction, 'to_account_id', None), transaction.type)
     db_transaction = models.Transaction(**transaction.model_dump(), user_id=current_user.id)
     db.add(db_transaction)
     db.commit()
@@ -134,6 +188,12 @@ def update_transaction(transaction_id: int, transaction_update: schemas.Transact
     if not transaction:
         raise HTTPException(status_code=404, detail="Transaction not found")
     
+    new_date = transaction_update.date if transaction_update.date else transaction.date
+    new_acc = transaction_update.account_id if transaction_update.account_id is not None else transaction.account_id
+    new_to_acc = transaction_update.to_account_id if transaction_update.to_account_id is not None else transaction.to_account_id
+    new_type = transaction_update.type if transaction_update.type is not None else transaction.type
+    check_transaction_date_validity(db, new_date, new_acc, new_to_acc, new_type)
+
     update_data = transaction_update.model_dump(exclude_unset=True)
     for key, value in update_data.items():
         setattr(transaction, key, value)
@@ -201,19 +261,66 @@ def delete_recurring_transaction(recurring_id: int, db: Session = Depends(databa
 def get_finance_summary(db: Session = Depends(database.get_db), current_user: models.User = Depends(get_current_user)):
     transactions = db.query(models.Transaction).filter(models.Transaction.user_id == current_user.id).all()
     
-    total_income = sum(t.amount for t in transactions if t.type == 'income' and t.category != 'Initial Balance')
+    total_income = sum(t.amount for t in transactions if t.type == 'income')
     total_expense = sum(t.amount for t in transactions if t.type == 'expense')
     
+    accounts = db.query(models.Account).filter(models.Account.user_id == current_user.id).all()
+    liquid_acc_ids = {a.id for a in accounts if a.type in ['bank', 'cash', 'credit']}
+    
+    # Calculate Balance History
+    balance_history_map = {}
+    current_run_balance = 0
+    sorted_txs = sorted(transactions, key=lambda x: (x.date, x.id))
+    
+    for t in sorted_txs:
+        amount_change = 0
+        affects_liquid = False
+        
+        if t.type in ['income', 'opening_balance', 'investment_withdrawn', 'loan_repaid', 'initial_loan_given']:
+            if t.account_id in liquid_acc_ids:
+                amount_change += t.amount
+                affects_liquid = True
+        elif t.type in ['expense', 'investment', 'loan_given']:
+            if t.account_id in liquid_acc_ids:
+                amount_change -= t.amount
+                affects_liquid = True
+        elif t.type == 'transfer':
+            if t.account_id in liquid_acc_ids:
+                amount_change -= t.amount
+                affects_liquid = True
+            if t.to_account_id in liquid_acc_ids:
+                amount_change += t.amount
+                affects_liquid = True
+                
+        if affects_liquid:
+            current_run_balance += amount_change
+            day_str = t.date.strftime('%Y-%m-%d')
+            balance_history_map[day_str] = current_run_balance
+            
+    balance_history = []
+    if balance_history_map:
+        first_date_str = min(balance_history_map.keys())
+        first_date = datetime.strptime(first_date_str, '%Y-%m-%d').date()
+        today = datetime.now(timezone.utc).date()
+        
+        current_date = first_date
+        last_balance = 0
+        while current_date <= today:
+            date_str = current_date.strftime('%Y-%m-%d')
+            if date_str in balance_history_map:
+                last_balance = balance_history_map[date_str]
+            balance_history.append({"date": date_str, "balance": last_balance})
+            current_date += timedelta(days=1)
+
     # Calculate Per-Account Balances First
     account_balances = []
-    accounts = db.query(models.Account).filter(models.Account.user_id == current_user.id).all()
     
     for acc in accounts:
         acc_txs = [t for t in transactions if t.account_id == acc.id]
         to_acc_txs = [t for t in transactions if t.to_account_id == acc.id]
         
-        acc_inflows = sum(t.amount for t in acc_txs if t.type in ['income', 'investment_withdrawn', 'loan_repaid', 'initial_investment', 'initial_loan_given']) + \
-                      sum(t.amount for t in to_acc_txs if t.type == 'transfer')
+        acc_inflows = sum(t.amount for t in acc_txs if t.type in ['income', 'investment_withdrawn', 'loan_repaid', 'initial_investment', 'initial_loan_given', 'opening_balance']) + \
+                      sum(t.amount for t in to_acc_txs if t.type in ['transfer', 'investment'])
         acc_outflows = sum(t.amount for t in acc_txs if t.type in ['expense', 'investment', 'loan_given', 'transfer'])
         
         account_balances.append({
@@ -228,7 +335,7 @@ def get_finance_summary(db: Session = Depends(database.get_db), current_user: mo
     liquid_balance = sum(acc['balance'] for acc in account_balances if acc['type'] in ['bank', 'cash', 'credit'])
     
     invested_accounts_balance = sum(acc['balance'] for acc in account_balances if acc['type'] == 'investment')
-    legacy_invested = sum(t.amount for t in transactions if t.type in ['investment', 'initial_investment']) - sum(t.amount for t in transactions if t.type == 'investment_withdrawn')
+    legacy_invested = sum(t.amount for t in transactions if t.type in ['investment', 'initial_investment'] and t.to_account_id is None) - sum(t.amount for t in transactions if t.type == 'investment_withdrawn')
     total_invested = invested_accounts_balance + legacy_invested
     
     total_lent = sum(t.amount for t in transactions if t.type in ['loan_given', 'initial_loan_given']) - sum(t.amount for t in transactions if t.type == 'loan_repaid')
@@ -273,5 +380,6 @@ def get_finance_summary(db: Session = Depends(database.get_db), current_user: mo
         "total_lent": total_lent,
         "accounts": account_balances,
         "monthly": monthly_list,
-        "daily": daily_list
+        "daily": daily_list,
+        "balance_history": balance_history
     }

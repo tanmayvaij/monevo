@@ -17,7 +17,7 @@ export function InitialBalanceModal({ open, onComplete }: { open: boolean, onCom
     setLoading(true);
     try {
       await api.post("/transactions", {
-        type: "income",
+        type: "opening_balance",
         amount: parseFloat(amount),
         category: "Initial Balance",
         description: "Starting balance",

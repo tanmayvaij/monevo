@@ -15,16 +15,24 @@ export function AddTransactionDialog({ onAdd }: { onAdd: () => void }) {
   const [amount, setAmount] = useState("");
   const [category, setCategory] = useState("");
   const [description, setDescription] = useState("");
+  const [date, setDate] = useState(new Date(new Date().getTime() - new Date().getTimezoneOffset() * 60000).toISOString().split('T')[0]);
   const [accountId, setAccountId] = useState("");
+  const [toAccountId, setToAccountId] = useState("");
   const [accounts, setAccounts] = useState<any[]>([]);
+  const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
     const fetchAccounts = async () => {
+      setError(null);
       try {
         const res = await api.get("/accounts");
         setAccounts(res.data);
         if (res.data.length > 0) {
           setAccountId(res.data[0].id.toString());
+          const invAccounts = res.data.filter((a: any) => a.type === 'investment');
+          if (invAccounts.length > 0) {
+            setToAccountId(invAccounts[0].id.toString());
+          }
         }
       } catch (err) {
         console.error(err);
@@ -35,6 +43,7 @@ export function AddTransactionDialog({ onAdd }: { onAdd: () => void }) {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    setError(null);
     
     // Auto-fill category if it's an initial balance type and the user left it blank
     let finalCategory = category;
@@ -49,15 +58,18 @@ export function AddTransactionDialog({ onAdd }: { onAdd: () => void }) {
         amount: parseFloat(amount),
         category: finalCategory,
         description,
+        date: new Date(date).toISOString(),
         account_id: accountId ? parseInt(accountId) : null,
+        to_account_id: (type === 'investment' || type === 'transfer') && toAccountId ? parseInt(toAccountId) : null,
       });
       setOpen(false);
       onAdd();
       setAmount("");
       setCategory("");
       setDescription("");
-    } catch (err) {
+    } catch (err: any) {
       console.error(err);
+      setError(err.response?.data?.detail || "Failed to add transaction. Please try again.");
     }
   };
 
@@ -101,16 +113,43 @@ export function AddTransactionDialog({ onAdd }: { onAdd: () => void }) {
                   </SelectValue>
                 </SelectTrigger>
                 <SelectContent>
-                  {accounts.map(acc => (
-                    <SelectItem key={acc.id} value={acc.id.toString()}>{acc.name}</SelectItem>
+                  {accounts
+                    .filter(acc => type === 'initial_investment' ? acc.type === 'investment' : acc.type !== 'investment')
+                    .map(acc => (
+                      <SelectItem key={acc.id} value={acc.id.toString()}>{acc.name}</SelectItem>
                   ))}
                 </SelectContent>
               </Select>
             </div>
           )}
+          
+          {(type === 'investment' || type === 'transfer') && (
+            <div className="space-y-2">
+              <Label htmlFor="to_account">Destination Account</Label>
+              <Select value={toAccountId} onValueChange={(val) => { if (val) setToAccountId(val); }}>
+                <SelectTrigger>
+                  <SelectValue placeholder="Select destination">
+                    {accounts.find(a => a.id.toString() === toAccountId)?.name}
+                  </SelectValue>
+                </SelectTrigger>
+                <SelectContent>
+                  {accounts
+                    .filter(acc => type === 'investment' ? acc.type === 'investment' : acc.id.toString() !== accountId)
+                    .map(acc => (
+                      <SelectItem key={acc.id} value={acc.id.toString()}>{acc.name}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+          )}
+
           <div className="space-y-2">
             <Label htmlFor="amount">Amount</Label>
             <Input id="amount" type="number" step="0.01" value={amount} onChange={(e) => setAmount(e.target.value)} required />
+          </div>
+          <div className="space-y-2">
+            <Label htmlFor="date">Date</Label>
+            <Input id="date" type="date" value={date} onChange={(e) => setDate(e.target.value)} required />
           </div>
           <div className="space-y-2">
             <Label htmlFor="category">Category</Label>
@@ -120,7 +159,8 @@ export function AddTransactionDialog({ onAdd }: { onAdd: () => void }) {
             <Label htmlFor="description">Description (Optional)</Label>
             <Input id="description" value={description} onChange={(e) => setDescription(e.target.value)} />
           </div>
-          <Button type="submit" className="w-full">Save Transaction</Button>
+          {error && <p className="text-sm text-destructive font-medium">{error}</p>}
+          <Button type="submit" className="w-full">Add Transaction</Button>
         </form>
       </DialogContent>
     </Dialog>

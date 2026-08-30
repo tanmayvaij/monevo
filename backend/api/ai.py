@@ -76,6 +76,37 @@ def send_email_tool(db: Session, user_id: int, to_email: str, subject: str, body
     except Exception as e:
         return {"error": str(e)}
 
+def add_transaction_tool(db: Session, user_id: int, amount: float, type: str, category: str, description: Optional[str] = None):
+    """Logs a new financial transaction (income or expense) for the user."""
+    from datetime import datetime, timezone
+    
+    # If account is needed, we could fetch the first account.
+    # But account_id is nullable, so we can just leave it unassigned or fetch primary account.
+    first_account = db.query(models.Account).filter(models.Account.user_id == user_id).first()
+    account_id = first_account.id if first_account else None
+    
+    tx = models.Transaction(
+        amount=amount,
+        type=type,
+        category=category,
+        description=description,
+        date=datetime.now(timezone.utc),
+        user_id=user_id,
+        account_id=account_id
+    )
+    
+    if first_account:
+        # Update account balance
+        if type == "income":
+            first_account.balance += amount
+        elif type == "expense":
+            first_account.balance -= amount
+            
+    db.add(tx)
+    db.commit()
+    db.refresh(tx)
+    return {"message": f"Successfully logged {type} of {amount} for {description or category}"}
+
 
 @router.post("/chat")
 def chat_with_assistant(request: ChatRequest, db: Session = Depends(database.get_db), current_user: models.User = Depends(get_current_user)):
@@ -143,6 +174,20 @@ def chat_with_assistant(request: ChatRequest, db: Session = Depends(database.get
                     },
                     required=["to_email", "subject", "body"]
                 )
+            ),
+            types.FunctionDeclaration(
+                name="add_transaction",
+                description="Logs a new financial transaction for the user, such as buying food or receiving salary.",
+                parameters=types.Schema(
+                    type=types.Type.OBJECT,
+                    properties={
+                        "amount": types.Schema(type=types.Type.NUMBER, description="The amount of the transaction"),
+                        "type": types.Schema(type=types.Type.STRING, description="Must be either 'income' or 'expense'"),
+                        "category": types.Schema(type=types.Type.STRING, description="The category, e.g., 'Food', 'Salary', 'Rent'"),
+                        "description": types.Schema(type=types.Type.STRING, description="A brief description of what was bought or earned")
+                    },
+                    required=["amount", "type", "category"]
+                )
             )
         ]
     )
@@ -178,6 +223,12 @@ def chat_with_assistant(request: ChatRequest, db: Session = Depends(database.get
             subject = fc.args.get("subject")
             body = fc.args.get("body")
             result = send_email_tool(db, current_user.id, to_email, subject, body)
+        elif fc.name == "add_transaction":
+            amount = fc.args.get("amount")
+            type_val = fc.args.get("type")
+            category = fc.args.get("category")
+            desc = fc.args.get("description")
+            result = add_transaction_tool(db, current_user.id, amount, type_val, category, desc)
         else:
             result = {"error": "Unknown function"}
 

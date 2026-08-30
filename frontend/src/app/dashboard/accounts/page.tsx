@@ -152,6 +152,7 @@ function AddAccountDialog({ onAdd, accounts }: { onAdd: () => void, accounts: an
   const [name, setName] = useState("");
   const [type, setType] = useState("bank");
   const [initialBalance, setInitialBalance] = useState("");
+  const [initialBalanceDate, setInitialBalanceDate] = useState("");
   const [assetClass, setAssetClass] = useState("");
   const [assetSubclass, setAssetSubclass] = useState("");
   const [investmentStyle, setInvestmentStyle] = useState("lumpsum");
@@ -162,9 +163,12 @@ function AddAccountDialog({ onAdd, accounts }: { onAdd: () => void, accounts: an
 
   useEffect(() => {
     if (open) {
+      const today = new Date();
+      setInitialBalanceDate(new Date(today.getTime() - today.getTimezoneOffset() * 60000).toISOString().split('T')[0]);
+      
       const nextMonth = new Date();
       nextMonth.setMonth(nextMonth.getMonth() + 1);
-      setSipStartDate(nextMonth.toISOString().split('T')[0]);
+      setSipStartDate(new Date(nextMonth.getTime() - nextMonth.getTimezoneOffset() * 60000).toISOString().split('T')[0]);
     }
   }, [open]);
 
@@ -184,10 +188,11 @@ function AddAccountDialog({ onAdd, accounts }: { onAdd: () => void, accounts: an
       if (balance > 0) {
         // Automatically create the initial balance transaction
         await api.post("/transactions", {
-          type: "income", // Treated as an inflow
+          type: "opening_balance", // Treated as an inflow
           amount: balance,
           category: "Initial Balance",
           description: "Starting balance for " + name,
+          date: new Date(initialBalanceDate).toISOString(),
           account_id: accountRes.data.id
         });
       }
@@ -209,6 +214,7 @@ function AddAccountDialog({ onAdd, accounts }: { onAdd: () => void, accounts: an
       setName("");
       setType("bank");
       setInitialBalance("");
+      setInitialBalanceDate(new Date(new Date().getTime() - new Date().getTimezoneOffset() * 60000).toISOString().split('T')[0]);
       setAssetClass("");
       setAssetSubclass("");
       setInvestmentStyle("lumpsum");
@@ -263,13 +269,26 @@ function AddAccountDialog({ onAdd, accounts }: { onAdd: () => void, accounts: an
             <Input 
               type="number" 
               step="0.01" 
-              min="0"
               value={initialBalance} 
               onChange={(e) => setInitialBalance(e.target.value)} 
               placeholder="e.g. 1500" 
             />
-            <p className="text-xs text-muted-foreground">This will automatically log an 'Initial Balance' transaction.</p>
           </div>
+          
+          {initialBalance && (
+            <div className="space-y-2">
+              <Label>As Of Date</Label>
+              <Input 
+                type="date"
+                value={initialBalanceDate}
+                onChange={(e) => setInitialBalanceDate(e.target.value)}
+                required
+              />
+              <p className="text-xs text-muted-foreground mt-1">
+                This will automatically log an 'Initial Balance' transaction on this date.
+              </p>
+            </div>
+          )}
 
           {type === "investment" && (
             <div className="space-y-4 border-t pt-4 mt-2">
@@ -377,6 +396,8 @@ function EditAccountDialog({ account, onEdit, accounts, recurring }: { account: 
   const [open, setOpen] = useState(false);
   const [name, setName] = useState(account.name);
   const [type, setType] = useState(account.type);
+  const [balance, setBalance] = useState(account.balance ? account.balance.toString() : "0");
+  const [balanceDate, setBalanceDate] = useState(new Date(new Date().getTime() - new Date().getTimezoneOffset() * 60000).toISOString().split('T')[0]);
   const [assetClass, setAssetClass] = useState(account.asset_class || "");
   const [assetSubclass, setAssetSubclass] = useState(account.asset_subclass || "");
   
@@ -384,7 +405,7 @@ function EditAccountDialog({ account, onEdit, accounts, recurring }: { account: 
   const [investmentStyle, setInvestmentStyle] = useState(existingSip ? "sip" : "lumpsum");
   const [sipAmount, setSipAmount] = useState(existingSip ? existingSip.amount.toString() : "");
   const [sipSourceAccount, setSipSourceAccount] = useState(existingSip ? existingSip.account_id.toString() : "");
-  const [sipStartDate, setSipStartDate] = useState(existingSip ? new Date(existingSip.next_run_date).toISOString().split('T')[0] : "");
+  const [sipStartDate, setSipStartDate] = useState(existingSip ? existingSip.next_run_date.split('T')[0] : "");
 
   const [loading, setLoading] = useState(false);
 
@@ -392,13 +413,19 @@ function EditAccountDialog({ account, onEdit, accounts, recurring }: { account: 
   useEffect(() => {
     setName(account.name);
     setType(account.type);
+    setBalance(account.balance ? account.balance.toString() : "0");
     setAssetClass(account.asset_class || "");
     setAssetSubclass(account.asset_subclass || "");
+    
+    setInvestmentStyle(existingSip ? "sip" : "lumpsum");
+    setSipAmount(existingSip ? existingSip.amount.toString() : "");
+    setSipSourceAccount(existingSip ? existingSip.account_id.toString() : "");
+    setSipStartDate(existingSip ? existingSip.next_run_date.split('T')[0] : "");
     
     if (open && !existingSip && investmentStyle === "sip" && !sipStartDate) {
       const nextMonth = new Date();
       nextMonth.setMonth(nextMonth.getMonth() + 1);
-      setSipStartDate(nextMonth.toISOString().split('T')[0]);
+      setSipStartDate(new Date(nextMonth.getTime() - nextMonth.getTimezoneOffset() * 60000).toISOString().split('T')[0]);
     }
   }, [account, open, existingSip, investmentStyle, sipStartDate]);
 
@@ -407,7 +434,12 @@ function EditAccountDialog({ account, onEdit, accounts, recurring }: { account: 
     if (!name) return;
     setLoading(true);
     try {
-      const payload: any = { name, type };
+      const payload: any = { 
+        name, 
+        type,
+        balance: parseFloat(balance) || 0,
+        balance_date: new Date(balanceDate).toISOString()
+      };
       if (type === "investment" && assetClass) {
         payload.asset_class = assetClass;
         if (assetSubclass) payload.asset_subclass = assetSubclass;
@@ -464,6 +496,25 @@ function EditAccountDialog({ account, onEdit, accounts, recurring }: { account: 
             <Input 
               value={name} 
               onChange={(e) => setName(e.target.value)} 
+              required
+            />
+          </div>
+          <div className="space-y-2">
+            <Label>Current Balance</Label>
+            <Input 
+              type="number"
+              step="0.01"
+              value={balance} 
+              onChange={(e) => setBalance(e.target.value)} 
+              required
+            />
+          </div>
+          <div className="space-y-2">
+            <Label>As Of Date</Label>
+            <Input 
+              type="date"
+              value={balanceDate} 
+              onChange={(e) => setBalanceDate(e.target.value)} 
               required
             />
           </div>

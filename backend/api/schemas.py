@@ -32,6 +32,8 @@ class AccountUpdate(BaseModel):
     type: Optional[str] = None
     asset_class: Optional[str] = None
     asset_subclass: Optional[str] = None
+    balance: Optional[float] = None
+    balance_date: Optional[datetime] = None
 
 class AccountResponse(AccountCreate):
     id: int
