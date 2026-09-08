@@ -8,7 +8,7 @@ import { AddTransactionDialog } from "@/components/AddTransactionDialog";
 import { EditTransactionDialog } from "@/components/EditTransactionDialog";
 import { TransferDialog } from "@/components/TransferDialog";
 import { InitialBalanceModal } from "@/components/InitialBalanceModal";
-import { ArrowDownRight, ArrowUpRight, ArrowRight, DollarSign, Trash2, Wallet, BarChart2, LineChart as LineChartIcon, CheckSquare, Calendar } from "lucide-react";
+import { ArrowDownRight, ArrowUpRight, ArrowRight, DollarSign, Trash2, Wallet, BarChart2, LineChart as LineChartIcon, CheckSquare, Calendar, TrendingUp } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { format, isSameDay } from "date-fns";
 import api from "@/lib/api";
@@ -24,6 +24,25 @@ export default function DashboardPage() {
   const { data: recurring = [], isLoading: loadingRecurring } = useSWR('/recurring', fetcher);
   
   const [selectedAccount, setSelectedAccount] = useState<string>("");
+  const [selectedMonth, setSelectedMonth] = useState<string>(`${new Date().getFullYear()}-${String(new Date().getMonth() + 1).padStart(2, '0')}`);
+
+  const availableMonths = useMemo<string[]>(() => {
+    const current = `${new Date().getFullYear()}-${String(new Date().getMonth() + 1).padStart(2, '0')}`;
+    if (!summary?.monthly) return [current];
+    const months = new Set<string>(summary.monthly.map((m: any) => m.month));
+    months.add(current); // Always include current month even if it has no data
+    return Array.from(months).sort().reverse();
+  }, [summary]);
+
+  const monthlyOverviewData = useMemo(() => {
+    if (!summary?.monthly) return [];
+    // Take up to 6 most recent months, reverse them so oldest is first (left to right)
+    const recentMonths = availableMonths.slice(0, 6).reverse();
+    return recentMonths.map((m: string) => {
+      const existing = summary.monthly.find((sm: any) => sm.month === m);
+      return existing || { month: m, income: 0, expense: 0, investment: 0, savings: 0 };
+    });
+  }, [summary, availableMonths]);
 
   useEffect(() => {
     if (accounts.length > 0 && selectedAccount === "") {
@@ -137,16 +156,28 @@ export default function DashboardPage() {
 
   const categoryExpensesMap = new Map<string, number>();
   const categoryIncomeMap = new Map<string, number>();
+  
+  let expenseTxCount = 0;
+  let largestExpense = { amount: 0, description: '', category: '' };
+  const categoryTxCountMap = new Map<string, number>();
+
   if (transactions && transactions.length > 0) {
-    const currentMonth = new Date().getMonth();
-    const currentYear = new Date().getFullYear();
+    const [selYear, selMonth] = selectedMonth.split('-');
+    const targetMonth = parseInt(selMonth) - 1;
+    const targetYear = parseInt(selYear);
     transactions.forEach((tx: any) => {
       const txDate = new Date(tx.date);
-      if (txDate.getMonth() === currentMonth && txDate.getFullYear() === currentYear) {
+      if (txDate.getMonth() === targetMonth && txDate.getFullYear() === targetYear) {
         if (tx.category !== 'Initial Balance' && tx.category !== 'Balance Adjustment') {
           if (tx.type === 'expense') {
             const current = categoryExpensesMap.get(tx.category) || 0;
             categoryExpensesMap.set(tx.category, current + tx.amount);
+            
+            expenseTxCount++;
+            if (tx.amount > largestExpense.amount) {
+              largestExpense = { amount: tx.amount, description: tx.description || 'Unnamed', category: tx.category };
+            }
+            categoryTxCountMap.set(tx.category, (categoryTxCountMap.get(tx.category) || 0) + 1);
           } else if (tx.type === 'income') {
             const current = categoryIncomeMap.get(tx.category) || 0;
             categoryIncomeMap.set(tx.category, current + tx.amount);
@@ -161,11 +192,37 @@ export default function DashboardPage() {
   const categoryIncome = Array.from(categoryIncomeMap.entries())
     .map(([name, amount]) => ({ name, amount }))
     .sort((a, b) => b.amount - a.amount);
+
+  const currentMonthData = summary.monthly?.find((m: any) => m.month === selectedMonth) || { income: 0, expense: 0, investment: 0, savings: 0 };
+  const currentMonthSavingsNum = currentMonthData.income - currentMonthData.expense - currentMonthData.investment;
+  const savingsRateNum = currentMonthData.income > 0 ? ((currentMonthSavingsNum / currentMonthData.income) * 100).toFixed(1) : 0;
+
+  const mostFreqCategory = Array.from(categoryTxCountMap.entries()).sort((a, b) => b[1] - a[1])[0]?.[0] || 'None';
+  
+  const [selYear, selMonth] = selectedMonth.split('-');
+  const isCurrentMonth = new Date().getMonth() === parseInt(selMonth) - 1 && new Date().getFullYear() === parseInt(selYear);
+  const daysInSelectedMonth = isCurrentMonth ? new Date().getDate() : new Date(parseInt(selYear), parseInt(selMonth), 0).getDate();
+  
+  const avgDailySpending = daysInSelectedMonth > 0 ? currentMonthData.expense / daysInSelectedMonth : 0;
+  const avgTxSize = expenseTxCount > 0 ? currentMonthData.expense / expenseTxCount : 0;
+  
   return (
     <div className="space-y-8">
       <div className="flex items-center justify-between">
         <h1 className="text-3xl font-bold tracking-tight">Overview</h1>
         <div className="flex items-center gap-2">
+          <Select value={selectedMonth} onValueChange={(val) => { if (val) setSelectedMonth(val); }}>
+            <SelectTrigger className="w-[180px] h-10 border-emerald-900/50 bg-emerald-950/20 text-emerald-400">
+              <SelectValue placeholder="Select Month" />
+            </SelectTrigger>
+            <SelectContent>
+              {availableMonths.map((m: string) => (
+                <SelectItem key={m} value={m}>
+                  {format(new Date(parseInt(m.split('-')[0]), parseInt(m.split('-')[1]) - 1), 'MMMM yyyy')}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
           <TransferDialog onTransfer={() => {
                 mutate('/transactions');
                 mutate('/finance/summary');
@@ -243,48 +300,12 @@ export default function DashboardPage() {
         )}
       </div>
 
-      <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-7 mb-8">
-        <Card className="col-span-1 lg:col-span-2">
-          <CardHeader>
-            <CardTitle>Monthly Overview</CardTitle>
-            <CardDescription>Income, Expenses & Investments per month</CardDescription>
-          </CardHeader>
-          <CardContent className="h-[300px] w-full flex items-center justify-center">
-            {summary.monthly && summary.monthly.length > 0 ? (
-              <ResponsiveContainer width="100%" height="100%">
-                <BarChart data={summary.monthly} margin={{ top: 20, right: 10, left: 20, bottom: 0 }} maxBarSize={40}>
-                  <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="hsl(var(--border))" />
-                  <XAxis dataKey="month" stroke="hsl(var(--border))" tick={{ fill: '#888888' }} fontSize={12} tickLine={false} axisLine={false} />
-                  <YAxis stroke="hsl(var(--border))" tick={{ fill: '#888888' }} fontSize={12} tickLine={false} axisLine={false} tickFormatter={(value) => formatCurrency(value)} />
-                  <Tooltip 
-                    contentStyle={{ backgroundColor: 'hsl(var(--card))', borderColor: 'hsl(var(--border))', borderRadius: '8px' }}
-                    itemStyle={{ color: 'hsl(var(--foreground))' }}
-                    formatter={(value: any) => formatCurrency(Number(value))}
-                  />
-                  <Legend />
-                  <Bar dataKey="expense" name="Expense" fill="#ef4444" radius={[4, 4, 0, 0]}>
-                    <LabelList dataKey="expense" position="top" formatter={(value: any) => formatCurrency(Number(value))} fill="#ffffff" fontSize={11} />
-                  </Bar>
-                  <Bar dataKey="income" name="Income" fill="#10b981" radius={[4, 4, 0, 0]}>
-                    <LabelList dataKey="income" position="top" formatter={(value: any) => formatCurrency(Number(value))} fill="#ffffff" fontSize={11} />
-                  </Bar>
-                  <Bar dataKey="investment" name="Invested" fill="#3b82f6" radius={[4, 4, 0, 0]}>
-                    <LabelList dataKey="investment" position="top" formatter={(value: any) => formatCurrency(Number(value))} fill="#ffffff" fontSize={11} />
-                  </Bar>
-                </BarChart>
-              </ResponsiveContainer>
-            ) : (
-              <div className="text-muted-foreground flex flex-col items-center justify-center space-y-2">
-                <BarChart2 className="h-8 w-8 opacity-20" />
-                <span>No monthly data available yet.</span>
-              </div>
-            )}
-          </CardContent>
-        </Card>
 
-        <Card className="col-span-1 lg:col-span-5">
+      {/* Liquid Balance Trend (Moved up) */}
+      <div className="grid gap-4 md:grid-cols-1 mb-8">
+        <Card className="col-span-1">
           <CardHeader>
-            <CardTitle>Total Balance Trend</CardTitle>
+            <CardTitle>Liquid Balance Trend</CardTitle>
             <CardDescription>Your net liquid balance over time</CardDescription>
           </CardHeader>
           <CardContent className="h-[300px] w-full flex items-center justify-center">
@@ -322,7 +343,7 @@ export default function DashboardPage() {
                       try { return format(new Date(val), 'MMM d, yyyy'); } catch(e) { return val; }
                     }}
                     contentStyle={{ backgroundColor: 'hsl(var(--card))', borderColor: 'hsl(var(--border))', borderRadius: '8px' }}
-                    formatter={(value: any) => [formatCurrency(Number(value)), 'Total Balance']}
+                    formatter={(value: any) => [formatCurrency(Number(value)), 'Liquid Balance']}
                   />
                   <Area type="monotone" dataKey="balance" stroke="#3b82f6" strokeWidth={2} fillOpacity={1} fill="url(#colorBalance)" />
                 </AreaChart>
@@ -337,6 +358,105 @@ export default function DashboardPage() {
         </Card>
       </div>
 
+      <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-7 mb-8">
+        <Card className="col-span-1 lg:col-span-2">
+          <CardHeader>
+            <CardTitle>Monthly Overview</CardTitle>
+            <CardDescription>Income, Expenses & Investments per month</CardDescription>
+          </CardHeader>
+          <CardContent className="h-[300px] w-full flex items-center justify-center">
+            {monthlyOverviewData.length > 0 ? (
+              <ResponsiveContainer width="100%" height="100%">
+                <BarChart data={monthlyOverviewData} margin={{ top: 20, right: 10, left: 20, bottom: 0 }} maxBarSize={40}>
+                  <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="hsl(var(--border))" />
+                  <XAxis dataKey="month" stroke="hsl(var(--border))" tick={{ fill: '#888888' }} fontSize={12} tickLine={false} axisLine={false} />
+                  <YAxis stroke="hsl(var(--border))" tick={{ fill: '#888888' }} fontSize={12} tickLine={false} axisLine={false} tickFormatter={(value) => formatCurrency(value)} />
+                  <Tooltip 
+                    contentStyle={{ backgroundColor: 'hsl(var(--card))', borderColor: 'hsl(var(--border))', borderRadius: '8px' }}
+                    itemStyle={{ color: 'hsl(var(--foreground))' }}
+                    formatter={(value: any) => formatCurrency(Number(value))}
+                  />
+                  <Legend />
+                  <Bar dataKey="expense" name="Expense" fill="#ef4444" radius={[4, 4, 0, 0]}>
+                    <LabelList dataKey="expense" position="top" formatter={(value: any) => formatCurrency(Number(value))} fill="#ffffff" fontSize={11} />
+                  </Bar>
+                  <Bar dataKey="income" name="Income" fill="#10b981" radius={[4, 4, 0, 0]}>
+                    <LabelList dataKey="income" position="top" formatter={(value: any) => formatCurrency(Number(value))} fill="#ffffff" fontSize={11} />
+                  </Bar>
+                  <Bar dataKey="investment" name="Invested" fill="#3b82f6" radius={[4, 4, 0, 0]}>
+                    <LabelList dataKey="investment" position="top" formatter={(value: any) => formatCurrency(Number(value))} fill="#ffffff" fontSize={11} />
+                  </Bar>
+                  <Bar dataKey="savings" name="Savings" fill="#facc15" radius={[4, 4, 0, 0]}>
+                    <LabelList dataKey="savings" position="top" formatter={(value: any) => formatCurrency(Number(value))} fill="#ffffff" fontSize={11} />
+                  </Bar>
+                </BarChart>
+              </ResponsiveContainer>
+            ) : (
+              <div className="text-muted-foreground flex flex-col items-center justify-center space-y-2">
+                <BarChart2 className="h-8 w-8 opacity-20" />
+                <span>No monthly data available yet.</span>
+              </div>
+            )}
+          </CardContent>
+        </Card>
+
+        {/* Insights This Month */}
+        <Card className="col-span-1 lg:col-span-5">
+          <CardHeader className="pb-2">
+            <CardTitle className="flex items-center gap-2">
+              <TrendingUp className="w-5 h-5 text-emerald-500" />
+              Insights ({format(new Date(parseInt(selectedMonth.split('-')[0]), parseInt(selectedMonth.split('-')[1]) - 1), 'MMMM yyyy')})
+            </CardTitle>
+          </CardHeader>
+          <CardContent className="h-[300px] w-full flex flex-col justify-center gap-6 py-2">
+            <div className="grid grid-cols-2 md:grid-cols-4 gap-8 w-full">
+              <div className="flex flex-col items-center justify-center text-center">
+                <p className="text-sm text-muted-foreground mb-1">Income</p>
+                <p className="text-2xl font-semibold text-emerald-500">{formatCurrency(currentMonthData.income)}</p>
+              </div>
+              <div className="flex flex-col items-center justify-center text-center">
+                <p className="text-sm text-muted-foreground mb-1">Expenses</p>
+                <p className="text-2xl font-semibold text-red-500">{formatCurrency(currentMonthData.expense)}</p>
+              </div>
+              <div className="flex flex-col items-center justify-center text-center md:border-l border-border">
+                <p className="text-sm text-muted-foreground mb-1">Net Savings</p>
+                <p className="text-3xl font-bold text-emerald-500">{formatCurrency(currentMonthSavingsNum)}</p>
+              </div>
+              <div className="flex flex-col items-center justify-center text-center md:border-l border-border">
+                <p className="text-sm text-muted-foreground mb-1">Savings Rate</p>
+                <p className="text-3xl font-bold text-emerald-500">{savingsRateNum}%</p>
+              </div>
+            </div>
+            
+            <div className="h-px w-full bg-border/50" />
+
+            <div className="grid grid-cols-2 md:grid-cols-4 gap-8 w-full">
+              <div className="flex flex-col items-center justify-center text-center">
+                <p className="text-sm text-muted-foreground mb-1">Avg Daily Spending</p>
+                <p className="text-2xl font-semibold">{formatCurrency(avgDailySpending)}</p>
+                <p className="text-xs text-muted-foreground mt-1">Over {daysInSelectedMonth} days</p>
+              </div>
+              <div className="flex flex-col items-center justify-center text-center md:border-l border-border">
+                <p className="text-sm text-muted-foreground mb-1">Avg Transaction Size</p>
+                <p className="text-2xl font-semibold">{formatCurrency(avgTxSize)}</p>
+                <p className="text-xs text-muted-foreground mt-1">Across {expenseTxCount} txs</p>
+              </div>
+              <div className="flex flex-col items-center justify-center text-center md:border-l border-border">
+                <p className="text-sm text-muted-foreground mb-1">Largest Expense</p>
+                <p className="text-2xl font-semibold text-red-500">{formatCurrency(largestExpense.amount)}</p>
+                <p className="text-xs text-muted-foreground mt-1 truncate max-w-[150px]" title={largestExpense.description}>
+                  {largestExpense.description ? largestExpense.description : 'N/A'} {largestExpense.category ? `(${largestExpense.category})` : ''}
+                </p>
+              </div>
+              <div className="flex flex-col items-center justify-center text-center md:border-l border-border">
+                <p className="text-sm text-muted-foreground mb-1">Most Frequent</p>
+                <p className="text-2xl font-semibold">{mostFreqCategory}</p>
+                <p className="text-xs text-muted-foreground mt-1">{categoryTxCountMap.get(mostFreqCategory) || 0} txs</p>
+              </div>
+            </div>
+          </CardContent>
+        </Card>
+      </div>
       <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3 mb-8">
         <Card className="col-span-1">
           <CardHeader>
@@ -387,29 +507,21 @@ export default function DashboardPage() {
           <CardContent className="h-[300px] w-full flex items-center justify-center">
             {categoryExpenses.length > 0 ? (
               <ResponsiveContainer width="100%" height="100%">
-                <PieChart>
-                  <Pie
-                    data={categoryExpenses}
-                    cx="50%"
-                    cy="50%"
-                    innerRadius={60}
-                    outerRadius={100}
-                    paddingAngle={5}
-                    dataKey="amount"
-                    nameKey="name"
-                    label={({ value }) => formatCurrency(Number(value))}
-                  >
-                    {categoryExpenses.map((entry: any, index: number) => (
-                      <Cell key={`cell-${index}`} fill={PIE_COLORS[index % PIE_COLORS.length]} />
-                    ))}
-                  </Pie>
+                <BarChart layout="vertical" data={categoryExpenses} margin={{ top: 0, right: 50, left: 0, bottom: 0 }}>
+                  <XAxis type="number" hide />
+                  <YAxis type="category" dataKey="name" stroke="hsl(var(--border))" tick={{ fill: '#e5e7eb' }} fontSize={12} tickLine={false} axisLine={false} width={90} />
                   <Tooltip 
                     contentStyle={{ backgroundColor: 'hsl(var(--card))', borderColor: 'hsl(var(--border))', borderRadius: '8px' }}
                     itemStyle={{ color: 'hsl(var(--foreground))' }}
                     formatter={(value: any) => formatCurrency(Number(value))}
                   />
-                  <Legend />
-                </PieChart>
+                  <Bar dataKey="amount" radius={[0, 4, 4, 0]} maxBarSize={20}>
+                    {categoryExpenses.map((entry: any, index: number) => (
+                      <Cell key={`cell-${index}`} fill={PIE_COLORS[index % PIE_COLORS.length]} />
+                    ))}
+                    <LabelList dataKey="amount" position="right" formatter={(value: any) => formatCurrency(Number(value))} fill="#ffffff" fontSize={11} />
+                  </Bar>
+                </BarChart>
               </ResponsiveContainer>
             ) : (
               <div className="text-muted-foreground flex flex-col items-center justify-center space-y-2">

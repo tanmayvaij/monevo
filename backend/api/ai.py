@@ -192,19 +192,24 @@ def chat_with_assistant(request: ChatRequest, db: Session = Depends(database.get
         ]
     )
 
-    response = client.models.generate_content(
-        model='gemini-3.5-flash',
-        contents=contents,
-        config=types.GenerateContentConfig(
-            system_instruction=system_instruction,
-            tools=[tool_get_net_worth],
-            temperature=0.7,
+    MAX_ITERATIONS = 3
+    
+    for _ in range(MAX_ITERATIONS):
+        response = client.models.generate_content(
+            model='gemini-3.5-flash',
+            contents=contents,
+            config=types.GenerateContentConfig(
+                system_instruction=system_instruction,
+                tools=[tool_get_net_worth],
+                temperature=0.7,
+            )
         )
-    )
 
-    # Handle Function Calling
-    if response.function_calls:
-        # For simplicity, handle the first function call
+        if not response.function_calls:
+            text = response.text if response.text else "Done! Anything else?"
+            return {"role": "assistant", "content": text}
+
+        # Handle Function Calling
         fc = response.function_calls[0]
         if fc.name == "get_net_worth":
             result = get_net_worth(db, current_user)
@@ -232,8 +237,8 @@ def chat_with_assistant(request: ChatRequest, db: Session = Depends(database.get
         else:
             result = {"error": "Unknown function"}
 
-        # Send the result back to Gemini to get the final text answer
-        contents.append(response.candidates[0].content) # Add the model's function call request to history
+        # Send the result back to Gemini to get the next step or final text
+        contents.append(response.candidates[0].content)
         contents.append(
             types.Content(
                 role="user", 
@@ -246,14 +251,4 @@ def chat_with_assistant(request: ChatRequest, db: Session = Depends(database.get
             )
         )
         
-        final_response = client.models.generate_content(
-            model='gemini-3.5-flash',
-            contents=contents,
-            config=types.GenerateContentConfig(
-                system_instruction=system_instruction,
-                tools=[tool_get_net_worth],
-            )
-        )
-        return {"role": "assistant", "content": final_response.text}
-    else:
-        return {"role": "assistant", "content": response.text}
+    return {"role": "assistant", "content": "I performed a few actions for you, but reached my processing limit. Let me know what else you need!"}

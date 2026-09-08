@@ -14,7 +14,7 @@ import { Wallet, Landmark, CreditCard, PlusCircle, TrendingUp, Pickaxe, Coins, B
 
 const ASSET_CLASSES: Record<string, string[]> = {
   "Equity": ["Stocks", "ETFs", "ESOPs"],
-  "Mutual Funds": ["Equity", "Debt", "Hybrid", "Index"],
+  "Mutual Funds": ["Equity", "Debt", "Hybrid", "Index", "Commodities"],
   "Fixed Income": ["FD", "RD", "Bonds"],
   "Government": ["PPF", "NPS", "NSC", "SCSS"],
   "Gold": ["Physical", "ETF", "SGB"],
@@ -63,7 +63,7 @@ export default function AccountsPage() {
   if (loading) return <div className="p-8">Loading accounts...</div>;
 
   return (
-    <div className="max-w-6xl space-y-8">
+    <div className="space-y-8">
       <div className="flex flex-col gap-4 md:flex-row md:items-center justify-between">
         <div>
           <h1 className="text-3xl font-bold tracking-tight">Your Accounts</h1>
@@ -118,7 +118,7 @@ export default function AccountsPage() {
                      mutate('/accounts');
                      mutate('/finance/summary');
                      mutate('/recurring');
-                   }} accounts={accounts} recurring={recurring} />
+                   }} accounts={accounts} />
                    <Button variant="ghost" size="icon" className="h-8 w-8 text-destructive hover:bg-destructive/10 hover:text-destructive" onClick={() => deleteAccount(account.id)}>
                      <Trash2 className="h-4 w-4" />
                    </Button>
@@ -152,25 +152,9 @@ function AddAccountDialog({ onAdd, accounts }: { onAdd: () => void, accounts: an
   const [name, setName] = useState("");
   const [type, setType] = useState("bank");
   const [initialBalance, setInitialBalance] = useState("");
-  const [initialBalanceDate, setInitialBalanceDate] = useState("");
   const [assetClass, setAssetClass] = useState("");
   const [assetSubclass, setAssetSubclass] = useState("");
-  const [investmentStyle, setInvestmentStyle] = useState("lumpsum");
-  const [sipAmount, setSipAmount] = useState("");
-  const [sipSourceAccount, setSipSourceAccount] = useState("");
-  const [sipStartDate, setSipStartDate] = useState("");
   const [loading, setLoading] = useState(false);
-
-  useEffect(() => {
-    if (open) {
-      const today = new Date();
-      setInitialBalanceDate(new Date(today.getTime() - today.getTimezoneOffset() * 60000).toISOString().split('T')[0]);
-      
-      const nextMonth = new Date();
-      nextMonth.setMonth(nextMonth.getMonth() + 1);
-      setSipStartDate(new Date(nextMonth.getTime() - nextMonth.getTimezoneOffset() * 60000).toISOString().split('T')[0]);
-    }
-  }, [open]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -192,21 +176,8 @@ function AddAccountDialog({ onAdd, accounts }: { onAdd: () => void, accounts: an
           amount: balance,
           category: "Initial Balance",
           description: "Starting balance for " + name,
-          date: new Date(initialBalanceDate).toISOString(),
+          date: new Date().toISOString(),
           account_id: accountRes.data.id
-        });
-      }
-
-      if (type === "investment" && investmentStyle === "sip" && sipAmount && sipSourceAccount && sipStartDate) {
-        await api.post("/recurring", {
-          amount: parseFloat(sipAmount),
-          type: "transfer",
-          category: "Internal Transfer",
-          description: `Monthly SIP to ${name}`,
-          frequency: "monthly",
-          next_run_date: new Date(sipStartDate).toISOString(),
-          account_id: parseInt(sipSourceAccount),
-          to_account_id: accountRes.data.id
         });
       }
       
@@ -214,12 +185,8 @@ function AddAccountDialog({ onAdd, accounts }: { onAdd: () => void, accounts: an
       setName("");
       setType("bank");
       setInitialBalance("");
-      setInitialBalanceDate(new Date(new Date().getTime() - new Date().getTimezoneOffset() * 60000).toISOString().split('T')[0]);
       setAssetClass("");
       setAssetSubclass("");
-      setInvestmentStyle("lumpsum");
-      setSipAmount("");
-      setSipSourceAccount("");
       onAdd();
     } catch (err) {
       console.error(err);
@@ -276,18 +243,9 @@ function AddAccountDialog({ onAdd, accounts }: { onAdd: () => void, accounts: an
           </div>
           
           {initialBalance && (
-            <div className="space-y-2">
-              <Label>As Of Date</Label>
-              <Input 
-                type="date"
-                value={initialBalanceDate}
-                onChange={(e) => setInitialBalanceDate(e.target.value)}
-                required
-              />
-              <p className="text-xs text-muted-foreground mt-1">
-                This will automatically log an 'Initial Balance' transaction on this date.
-              </p>
-            </div>
+            <p className="text-xs text-muted-foreground mt-1 pb-2">
+              This will automatically log an 'Initial Balance' transaction today.
+            </p>
           )}
 
           {type === "investment" && (
@@ -327,59 +285,7 @@ function AddAccountDialog({ onAdd, accounts }: { onAdd: () => void, accounts: an
                 </div>
               )}
 
-              <div className="space-y-2 border-t pt-4">
-                <Label>Investment Style</Label>
-                <Select value={investmentStyle} onValueChange={(val) => { if (val) setInvestmentStyle(val); }}>
-                  <SelectTrigger>
-                    <SelectValue placeholder="Select style" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="lumpsum">Lumpsum (One-time)</SelectItem>
-                    <SelectItem value="sip">SIP (Recurring Monthly)</SelectItem>
-                  </SelectContent>
-                </Select>
-              </div>
 
-              {investmentStyle === "sip" && (
-                <>
-                  <div className="space-y-2">
-                    <Label>Monthly SIP Amount</Label>
-                    <Input 
-                      type="number" 
-                      step="0.01" 
-                      min="0.01"
-                      value={sipAmount} 
-                      onChange={(e) => setSipAmount(e.target.value)} 
-                      placeholder="e.g. 5000" 
-                      required={investmentStyle === "sip"}
-                    />
-                  </div>
-                  <div className="space-y-2">
-                    <Label>Deduct SIP From</Label>
-                    <Select value={sipSourceAccount} onValueChange={(val) => { if (val) setSipSourceAccount(val); }} required={investmentStyle === "sip"}>
-                      <SelectTrigger>
-                        <SelectValue placeholder="Select Bank Account">
-                           {accounts.find(a => a.id.toString() === sipSourceAccount)?.name}
-                        </SelectValue>
-                      </SelectTrigger>
-                      <SelectContent>
-                        {accounts.filter(a => a.type === 'bank').map(acc => (
-                          <SelectItem key={acc.id} value={acc.id.toString()}>{acc.name}</SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                  </div>
-                  <div className="space-y-2">
-                    <Label>First SIP Date (Deducted on this exact date every month)</Label>
-                    <Input 
-                      type="date"
-                      value={sipStartDate} 
-                      onChange={(e) => setSipStartDate(e.target.value)} 
-                      required={investmentStyle === "sip"}
-                    />
-                  </div>
-                </>
-              )}
             </div>
           )}
           
@@ -392,42 +298,26 @@ function AddAccountDialog({ onAdd, accounts }: { onAdd: () => void, accounts: an
   );
 }
 
-function EditAccountDialog({ account, onEdit, accounts, recurring }: { account: any, onEdit: () => void, accounts: any[], recurring: any[] }) {
+function EditAccountDialog({ account, onEdit, accounts }: { account: any, onEdit: () => void, accounts: any[] }) {
   const [open, setOpen] = useState(false);
   const [name, setName] = useState(account.name);
   const [type, setType] = useState(account.type);
   const [balance, setBalance] = useState(account.balance ? account.balance.toString() : "0");
-  const [balanceDate, setBalanceDate] = useState(new Date(new Date().getTime() - new Date().getTimezoneOffset() * 60000).toISOString().split('T')[0]);
   const [assetClass, setAssetClass] = useState(account.asset_class || "");
   const [assetSubclass, setAssetSubclass] = useState(account.asset_subclass || "");
   
-  const existingSip = recurring.find(r => r.to_account_id === account.id && r.is_active);
-  const [investmentStyle, setInvestmentStyle] = useState(existingSip ? "sip" : "lumpsum");
-  const [sipAmount, setSipAmount] = useState(existingSip ? existingSip.amount.toString() : "");
-  const [sipSourceAccount, setSipSourceAccount] = useState(existingSip ? existingSip.account_id.toString() : "");
-  const [sipStartDate, setSipStartDate] = useState(existingSip ? existingSip.next_run_date.split('T')[0] : "");
-
   const [loading, setLoading] = useState(false);
 
-  // Sync state if account prop changes (though usually dialog is unmounted)
+  // Sync state when dialog opens
   useEffect(() => {
-    setName(account.name);
-    setType(account.type);
-    setBalance(account.balance ? account.balance.toString() : "0");
-    setAssetClass(account.asset_class || "");
-    setAssetSubclass(account.asset_subclass || "");
-    
-    setInvestmentStyle(existingSip ? "sip" : "lumpsum");
-    setSipAmount(existingSip ? existingSip.amount.toString() : "");
-    setSipSourceAccount(existingSip ? existingSip.account_id.toString() : "");
-    setSipStartDate(existingSip ? existingSip.next_run_date.split('T')[0] : "");
-    
-    if (open && !existingSip && investmentStyle === "sip" && !sipStartDate) {
-      const nextMonth = new Date();
-      nextMonth.setMonth(nextMonth.getMonth() + 1);
-      setSipStartDate(new Date(nextMonth.getTime() - nextMonth.getTimezoneOffset() * 60000).toISOString().split('T')[0]);
+    if (open) {
+      setName(account.name);
+      setType(account.type);
+      setBalance(account.balance ? account.balance.toString() : "0");
+      setAssetClass(account.asset_class || "");
+      setAssetSubclass(account.asset_subclass || "");
     }
-  }, [account, open, existingSip, investmentStyle, sipStartDate]);
+  }, [open, account]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -438,33 +328,13 @@ function EditAccountDialog({ account, onEdit, accounts, recurring }: { account: 
         name, 
         type,
         balance: parseFloat(balance) || 0,
-        balance_date: new Date(balanceDate).toISOString()
+        balance_date: new Date().toISOString()
       };
       if (type === "investment" && assetClass) {
         payload.asset_class = assetClass;
         if (assetSubclass) payload.asset_subclass = assetSubclass;
       }
       await api.put(`/accounts/${account.id}`, payload);
-      
-      if (type === "investment") {
-        if (investmentStyle === "sip" && sipAmount && sipSourceAccount && sipStartDate) {
-          if (existingSip) {
-            await api.delete(`/recurring/${existingSip.id}`);
-          }
-          await api.post("/recurring", {
-            amount: parseFloat(sipAmount),
-            type: "transfer",
-            category: "Internal Transfer",
-            description: `Monthly SIP to ${name}`,
-            frequency: "monthly",
-            next_run_date: new Date(sipStartDate).toISOString(),
-            account_id: parseInt(sipSourceAccount),
-            to_account_id: account.id
-          });
-        } else if (investmentStyle === "lumpsum" && existingSip) {
-          await api.delete(`/recurring/${existingSip.id}`);
-        }
-      }
       
       setOpen(false);
       onEdit();
@@ -509,15 +379,7 @@ function EditAccountDialog({ account, onEdit, accounts, recurring }: { account: 
               required
             />
           </div>
-          <div className="space-y-2">
-            <Label>As Of Date</Label>
-            <Input 
-              type="date"
-              value={balanceDate} 
-              onChange={(e) => setBalanceDate(e.target.value)} 
-              required
-            />
-          </div>
+
           <div className="space-y-2">
             <Label>Type</Label>
             <Select value={type} onValueChange={(val) => { if (val) setType(val); }}>
@@ -570,59 +432,7 @@ function EditAccountDialog({ account, onEdit, accounts, recurring }: { account: 
                 </div>
               )}
 
-              <div className="space-y-2 border-t pt-4">
-                <Label>Investment Style</Label>
-                <Select value={investmentStyle} onValueChange={(val) => { if (val) setInvestmentStyle(val); }}>
-                  <SelectTrigger>
-                    <SelectValue placeholder="Select style" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="lumpsum">Lumpsum (One-time)</SelectItem>
-                    <SelectItem value="sip">SIP (Recurring Monthly)</SelectItem>
-                  </SelectContent>
-                </Select>
-              </div>
 
-              {investmentStyle === "sip" && (
-                <>
-                  <div className="space-y-2">
-                    <Label>Monthly SIP Amount</Label>
-                    <Input 
-                      type="number" 
-                      step="0.01" 
-                      min="0.01"
-                      value={sipAmount} 
-                      onChange={(e) => setSipAmount(e.target.value)} 
-                      placeholder="e.g. 5000" 
-                      required={investmentStyle === "sip"}
-                    />
-                  </div>
-                  <div className="space-y-2">
-                    <Label>Deduct SIP From</Label>
-                    <Select value={sipSourceAccount} onValueChange={(val) => { if (val) setSipSourceAccount(val); }} required={investmentStyle === "sip"}>
-                      <SelectTrigger>
-                        <SelectValue placeholder="Select Bank Account">
-                           {accounts.find(a => a.id.toString() === sipSourceAccount)?.name}
-                        </SelectValue>
-                      </SelectTrigger>
-                      <SelectContent>
-                        {accounts.filter(a => a.type === 'bank').map(acc => (
-                          <SelectItem key={acc.id} value={acc.id.toString()}>{acc.name}</SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                  </div>
-                  <div className="space-y-2">
-                    <Label>First SIP Date (Deducted on this exact date every month)</Label>
-                    <Input 
-                      type="date"
-                      value={sipStartDate} 
-                      onChange={(e) => setSipStartDate(e.target.value)} 
-                      required={investmentStyle === "sip"}
-                    />
-                  </div>
-                </>
-              )}
             </div>
           )}
           

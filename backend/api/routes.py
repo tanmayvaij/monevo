@@ -146,31 +146,8 @@ def delete_account(account_id: int, db: Session = Depends(database.get_db), curr
     return {"message": "Account deleted successfully"}
 
 
-def check_transaction_date_validity(db: Session, tx_date: datetime, account_id: int, to_account_id: int = None, tx_type: str = None):
-    if tx_type == 'opening_balance':
-        return
-    if not tx_date:
-        tx_date = datetime.now(timezone.utc)
-    
-    if account_id:
-        opening_tx = db.query(models.Transaction).filter(
-            models.Transaction.account_id == account_id,
-            models.Transaction.type == 'opening_balance'
-        ).first()
-        if opening_tx and tx_date.date() < opening_tx.date.date():
-            raise HTTPException(status_code=400, detail="Transaction date cannot be earlier than the account's opening balance date.")
-            
-    if to_account_id:
-        opening_tx = db.query(models.Transaction).filter(
-            models.Transaction.account_id == to_account_id,
-            models.Transaction.type == 'opening_balance'
-        ).first()
-        if opening_tx and tx_date.date() < opening_tx.date.date():
-            raise HTTPException(status_code=400, detail="Transaction date cannot be earlier than the destination account's opening balance date.")
-
 @router.post("/transactions", response_model=schemas.TransactionResponse)
 def create_transaction(transaction: schemas.TransactionCreate, db: Session = Depends(database.get_db), current_user: models.User = Depends(get_current_user)):
-    check_transaction_date_validity(db, transaction.date, transaction.account_id, getattr(transaction, 'to_account_id', None), transaction.type)
     db_transaction = models.Transaction(**transaction.model_dump(), user_id=current_user.id)
     db.add(db_transaction)
     db.commit()
@@ -192,7 +169,6 @@ def update_transaction(transaction_id: int, transaction_update: schemas.Transact
     new_acc = transaction_update.account_id if transaction_update.account_id is not None else transaction.account_id
     new_to_acc = transaction_update.to_account_id if transaction_update.to_account_id is not None else transaction.to_account_id
     new_type = transaction_update.type if transaction_update.type is not None else transaction.type
-    check_transaction_date_validity(db, new_date, new_acc, new_to_acc, new_type)
 
     update_data = transaction_update.model_dump(exclude_unset=True)
     for key, value in update_data.items():
@@ -367,6 +343,9 @@ def get_finance_summary(db: Session = Depends(database.get_db), current_user: mo
         elif (t.type == 'transfer' and t.to_account_id in inv_acc_ids) or t.type in ['investment', 'initial_investment']:
             monthly_data[month]["investment"] += t.amount
             daily_data[day]["investment"] += t.amount
+
+    for data in monthly_data.values():
+        data["savings"] = data["income"] - data["expense"] - data["investment"]
 
     monthly_list = sorted(monthly_data.values(), key=lambda x: x["month"])
     daily_list = sorted(daily_data.values(), key=lambda x: x["day"])

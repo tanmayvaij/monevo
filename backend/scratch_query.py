@@ -1,16 +1,24 @@
-import os
-from api.database import SessionLocal
-from api.models import Account, Transaction
+import requests
+import json
 
-db = SessionLocal()
-try:
-    accounts = db.query(Account).filter(Account.name == 'ICICI Bank').all()
-    for acc in accounts:
-        print(f"Account ID: {acc.id}, Name: {acc.name}")
-        txs = db.query(Transaction).filter(Transaction.account_id == acc.id, Transaction.category == 'Initial Balance').all()
-        for tx in txs:
-            print(f"Initial Balance Transaction: Amount = {tx.amount}, Date = {tx.date}")
-        if not txs:
-            print("No Initial Balance transaction found for this account.")
-finally:
-    db.close()
+payload_empty = {
+    "messages": [
+        {"role": "user", "content": "hi"},
+        {"role": "assistant", "content": ""},
+        {"role": "user", "content": "hello"}
+    ]
+}
+
+payload_null = {
+    "messages": [
+        {"role": "user", "content": "hi"},
+        {"role": "assistant", "content": None},
+        {"role": "user", "content": "hello"}
+    ]
+}
+
+r1 = requests.post("http://127.0.0.1:8000/api/chat", json=payload_empty)
+print("Empty string:", r1.status_code, r1.text)
+
+r2 = requests.post("http://127.0.0.1:8000/api/chat", json=payload_null)
+print("Null:", r2.status_code, r2.text)
