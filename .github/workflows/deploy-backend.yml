@@ -72,3 +72,6 @@ jobs:
           secrets: |
             DATABASE_URL=MONEVO_DATABASE_URL:latest
             SECRET_KEY=MONEVO_SECRET_KEY:latest
+            ALGORITHM=MONEVO_ALGORITHM:latest
+            GEMINI_API_KEY=MONEVO_GEMINI_API_KEY:latest
+            RESEND_API_KEY=MONEVO_RESEND_API_KEY:latest
