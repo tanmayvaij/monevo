@@ -56,7 +56,7 @@ jobs:
         run: |
           IMAGE="${{ env.REGION }}-docker.pkg.dev/${{ env.PROJECT_ID }}/${{ env.REPO_NAME }}/${{ env.SERVICE_NAME }}:${{ github.sha }}"
           cd frontend
-          docker build --build-arg NEXT_PUBLIC_API_URL=https://monevo-backend-fifzuutthq-ew.a.run.app -t $IMAGE .
+          docker build --build-arg NEXT_PUBLIC_API_URL=https://monevo-backend-fifzuutthq-ew.a.run.app/api -t $IMAGE .
           docker push $IMAGE
 
       - name: Deploy to Cloud Run
