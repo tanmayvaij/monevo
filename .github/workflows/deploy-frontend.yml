@@ -11,14 +11,12 @@
 name: Deploy Frontend to Cloud Run
 
 on:
-  workflow_dispatch:
-  # TODO: You can uncomment the lines below AFTER you have successfully deployed your infrastructure
-  # push:
-  #   branches:
-  #     - main
-  #   paths:
-  #     - 'frontend/**'
-  #     - '.github/workflows/deploy-frontend.yml'
+  push:
+    branches:
+      - main
+    paths:
+      - 'frontend/**'
+      - '.github/workflows/deploy-frontend.yml'
 
 env:
   PROJECT_ID: 'project-e0840a4c-fbad-452d-904'
