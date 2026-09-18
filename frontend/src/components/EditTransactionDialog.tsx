@@ -15,26 +15,41 @@ interface EditTransactionDialogProps {
 }
 
 export function EditTransactionDialog({ transaction, onUpdate }: EditTransactionDialogProps) {
+  const getLocalDatetime = (dateStr?: string) => {
+    try {
+      if (dateStr && typeof dateStr === 'string') {
+        if (dateStr.includes('T')) {
+          const sliced = dateStr.slice(0, 19); // YYYY-MM-DDThh:mm:ss
+          if (/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}$/.test(sliced)) {
+            return sliced;
+          }
+          const sliced16 = dateStr.slice(0, 16);
+          if (/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(sliced16)) {
+            return sliced16 + ':00';
+          }
+        }
+        const d = new Date(dateStr);
+        if (!isNaN(d.getTime())) {
+          const pad = (n: number) => n.toString().padStart(2, '0');
+          return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}:00`;
+        }
+      }
+    } catch (e) {}
+    const fallback = new Date();
+    const pad = (n: number) => n.toString().padStart(2, '0');
+    return `${fallback.getFullYear()}-${pad(fallback.getMonth() + 1)}-${pad(fallback.getDate())}T${fallback.getHours().toString().padStart(2, '0')}:${fallback.getMinutes().toString().padStart(2, '0')}:00`;
+  };
+
   const [open, setOpen] = useState(false);
   const [type, setType] = useState(transaction.type);
   const [amount, setAmount] = useState(transaction.amount.toString());
   const [category, setCategory] = useState(transaction.category);
   const [description, setDescription] = useState(transaction.description || "");
-  const [date, setDate] = useState(transaction.date ? transaction.date.split('T')[0] : new Date(new Date().getTime() - new Date().getTimezoneOffset() * 60000).toISOString().split('T')[0]);
+  const [date, setDate] = useState(getLocalDatetime(transaction.date));
   const [accountId, setAccountId] = useState(transaction.account_id?.toString() || "");
   const [toAccountId, setToAccountId] = useState(transaction.to_account_id?.toString() || "");
   const [accounts, setAccounts] = useState<any[]>([]);
   const [error, setError] = useState<string | null>(null);
-
-  useEffect(() => {
-    setType(transaction.type);
-    setAmount(transaction.amount.toString());
-    setCategory(transaction.category);
-    setDescription(transaction.description || "");
-    setDate(transaction.date ? transaction.date.split('T')[0] : new Date(new Date().getTime() - new Date().getTimezoneOffset() * 60000).toISOString().split('T')[0]);
-    setAccountId(transaction.account_id?.toString() || "");
-    setToAccountId(transaction.to_account_id?.toString() || "");
-  }, [transaction]);
 
   useEffect(() => {
     const fetchAccounts = async () => {
@@ -53,8 +68,9 @@ export function EditTransactionDialog({ transaction, onUpdate }: EditTransaction
     setAmount(transaction.amount.toString());
     setCategory(transaction.category);
     setDescription(transaction.description || "");
-    setDate(transaction.date ? transaction.date.split('T')[0] : new Date(new Date().getTime() - new Date().getTimezoneOffset() * 60000).toISOString().split('T')[0]);
-    setAccountId(transaction.account_id ? transaction.account_id.toString() : "");
+    setDate(getLocalDatetime(transaction.date));
+    setAccountId(transaction.account_id?.toString() || "");
+    setToAccountId(transaction.to_account_id?.toString() || "");
   }, [transaction, open]);
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -66,7 +82,7 @@ export function EditTransactionDialog({ transaction, onUpdate }: EditTransaction
         amount: parseFloat(amount),
         category,
         description,
-        date: new Date(date).toISOString(),
+        date: date,
         account_id: accountId ? parseInt(accountId) : null,
         to_account_id: (type === 'investment' || type === 'transfer') && toAccountId ? parseInt(toAccountId) : null,
       });
@@ -155,7 +171,15 @@ export function EditTransactionDialog({ transaction, onUpdate }: EditTransaction
           </div>
           <div className="space-y-2">
             <Label htmlFor={`date-${transaction.id}`}>Date</Label>
-            <Input id={`date-${transaction.id}`} type="date" value={date} onChange={(e) => setDate(e.target.value)} required />
+            <input 
+              id={`date-${transaction.id}`} 
+              type="datetime-local" 
+              step="1"
+              className="flex h-10 w-full min-w-0 rounded-lg border border-input bg-transparent px-2.5 py-1 text-base transition-colors outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 disabled:cursor-not-allowed disabled:opacity-50 md:text-sm"
+              value={date} 
+              onChange={(e) => setDate(e.target.value)} 
+              required 
+            />
           </div>
           <div className="space-y-2">
             <Label htmlFor={`category-${transaction.id}`}>Category</Label>

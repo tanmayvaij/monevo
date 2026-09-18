@@ -17,8 +17,8 @@ class User(Base):
     accounts = relationship("Account", back_populates="owner")
     recurring_transactions = relationship("RecurringTransaction", back_populates="owner")
     tasks = relationship("Task", back_populates="owner")
-
-
+    chat_messages = relationship("ChatMessage", back_populates="owner")
+    chat_sessions = relationship("ChatSession", back_populates="owner")
 class Account(Base):
     __tablename__ = "accounts"
     
@@ -93,3 +93,28 @@ class SentEmail(Base):
     user_id = Column(Integer, ForeignKey("users.id"))
     
     user = relationship("User")
+
+class ChatSession(Base):
+    __tablename__ = "chat_sessions"
+    
+    id = Column(Integer, primary_key=True, index=True)
+    user_id = Column(Integer, ForeignKey("users.id"))
+    title = Column(String, nullable=False, default="New Chat")
+    created_at = Column(DateTime, default=lambda: datetime.now(timezone.utc))
+    updated_at = Column(DateTime, default=lambda: datetime.now(timezone.utc), onupdate=lambda: datetime.now(timezone.utc))
+    
+    owner = relationship("User", back_populates="chat_sessions")
+    messages = relationship("ChatMessage", back_populates="session", cascade="all, delete-orphan")
+
+class ChatMessage(Base):
+    __tablename__ = "chat_messages"
+    
+    id = Column(Integer, primary_key=True, index=True)
+    user_id = Column(Integer, ForeignKey("users.id"))
+    session_id = Column(Integer, ForeignKey("chat_sessions.id"))
+    role = Column(String, nullable=False) # 'user' or 'assistant'
+    content = Column(String, nullable=False)
+    timestamp = Column(DateTime, default=lambda: datetime.now(timezone.utc))
+    
+    owner = relationship("User", back_populates="chat_messages")
+    session = relationship("ChatSession", back_populates="messages")

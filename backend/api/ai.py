@@ -23,6 +23,7 @@ class ChatMessage(BaseModel):
     content: str
 
 class ChatRequest(BaseModel):
+    session_id: Optional[int] = None
     messages: List[ChatMessage]
 
 # Define Tools for the AI
@@ -108,10 +109,48 @@ def add_transaction_tool(db: Session, user_id: int, amount: float, type: str, ca
     return {"message": f"Successfully logged {type} of {amount} for {description or category}"}
 
 
+@router.get("/chat/sessions")
+def get_chat_sessions(db: Session = Depends(database.get_db), current_user: models.User = Depends(get_current_user)):
+    sessions = db.query(models.ChatSession).filter(models.ChatSession.user_id == current_user.id).order_by(models.ChatSession.updated_at.desc()).all()
+    return [{"id": s.id, "title": s.title, "updated_at": s.updated_at.isoformat()} for s in sessions]
+
+@router.get("/chat/sessions/{session_id}/messages")
+def get_chat_session_messages(session_id: int, db: Session = Depends(database.get_db), current_user: models.User = Depends(get_current_user)):
+    session = db.query(models.ChatSession).filter(models.ChatSession.id == session_id, models.ChatSession.user_id == current_user.id).first()
+    if not session:
+        raise HTTPException(status_code=404, detail="Session not found")
+    messages = db.query(models.ChatMessage).filter(models.ChatMessage.session_id == session_id).order_by(models.ChatMessage.timestamp.asc()).all()
+    return [{"role": m.role, "content": m.content} for m in messages]
+
 @router.post("/chat")
 def chat_with_assistant(request: ChatRequest, db: Session = Depends(database.get_db), current_user: models.User = Depends(get_current_user)):
     if not client:
         raise HTTPException(status_code=500, detail="Gemini API Key is not configured.")
+
+    session_id = request.session_id
+    if not session_id:
+        title = request.messages[-1].content[:30] + "..." if request.messages else "New Chat"
+        new_session = models.ChatSession(user_id=current_user.id, title=title)
+        db.add(new_session)
+        db.commit()
+        db.refresh(new_session)
+        session_id = new_session.id
+    else:
+        session = db.query(models.ChatSession).filter(models.ChatSession.id == session_id).first()
+        if session:
+            from datetime import datetime, timezone
+            session.updated_at = datetime.now(timezone.utc)
+            db.commit()
+
+    if request.messages and request.messages[-1].role == "user":
+        user_msg = models.ChatMessage(
+            user_id=current_user.id,
+            session_id=session_id,
+            role="user",
+            content=request.messages[-1].content
+        )
+        db.add(user_msg)
+        db.commit()
 
     # Prepare conversation history
     contents = []
@@ -207,7 +246,10 @@ def chat_with_assistant(request: ChatRequest, db: Session = Depends(database.get
 
         if not response.function_calls:
             text = response.text if response.text else "Done! Anything else?"
-            return {"role": "assistant", "content": text}
+            assistant_msg = models.ChatMessage(user_id=current_user.id, session_id=session_id, role="assistant", content=text)
+            db.add(assistant_msg)
+            db.commit()
+            return {"role": "assistant", "content": text, "session_id": session_id}
 
         # Handle Function Calling
         fc = response.function_calls[0]
@@ -251,4 +293,8 @@ def chat_with_assistant(request: ChatRequest, db: Session = Depends(database.get
             )
         )
         
-    return {"role": "assistant", "content": "I performed a few actions for you, but reached my processing limit. Let me know what else you need!"}
+    text = "I performed a few actions for you, but reached my processing limit. Let me know what else you need!"
+    assistant_msg = models.ChatMessage(user_id=current_user.id, session_id=session_id, role="assistant", content=text)
+    db.add(assistant_msg)
+    db.commit()
+    return {"role": "assistant", "content": text, "session_id": session_id}

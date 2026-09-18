@@ -10,12 +10,23 @@ import api from "@/lib/api";
 import { PlusCircle } from "lucide-react";
 
 export function AddTransactionDialog({ onAdd }: { onAdd: () => void }) {
+  const getLocalDatetime = (dateStr?: string) => {
+    const d = dateStr ? new Date(dateStr) : new Date();
+    if (isNaN(d.getTime())) {
+      const fallback = new Date();
+      const pad = (n: number) => n.toString().padStart(2, '0');
+      return `${fallback.getFullYear()}-${pad(fallback.getMonth() + 1)}-${pad(fallback.getDate())}T${pad(fallback.getHours())}:${pad(fallback.getMinutes())}:00`;
+    }
+    const pad = (n: number) => n.toString().padStart(2, '0');
+    return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}:00`;
+  };
+
   const [open, setOpen] = useState(false);
   const [type, setType] = useState("expense");
   const [amount, setAmount] = useState("");
   const [category, setCategory] = useState("");
   const [description, setDescription] = useState("");
-  const [date, setDate] = useState(new Date(new Date().getTime() - new Date().getTimezoneOffset() * 60000).toISOString().split('T')[0]);
+  const [date, setDate] = useState(getLocalDatetime());
   const [accountId, setAccountId] = useState("");
   const [toAccountId, setToAccountId] = useState("");
   const [accounts, setAccounts] = useState<any[]>([]);
@@ -58,7 +69,7 @@ export function AddTransactionDialog({ onAdd }: { onAdd: () => void }) {
         amount: parseFloat(amount),
         category: finalCategory,
         description,
-        date: new Date(date).toISOString(),
+        date: date,
         account_id: accountId ? parseInt(accountId) : null,
         to_account_id: (type === 'investment' || type === 'transfer') && toAccountId ? parseInt(toAccountId) : null,
       });
@@ -149,7 +160,15 @@ export function AddTransactionDialog({ onAdd }: { onAdd: () => void }) {
           </div>
           <div className="space-y-2">
             <Label htmlFor="date">Date</Label>
-            <Input id="date" type="date" value={date} onChange={(e) => setDate(e.target.value)} required />
+            <input 
+              id="date" 
+              type="datetime-local" 
+              step="1"
+              className="flex h-10 w-full min-w-0 rounded-lg border border-input bg-transparent px-2.5 py-1 text-base transition-colors outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 disabled:cursor-not-allowed disabled:opacity-50 md:text-sm"
+              defaultValue={date} 
+              onChange={(e) => setDate(e.target.value)} 
+              required 
+            />
           </div>
           <div className="space-y-2">
             <Label htmlFor="category">Category</Label>

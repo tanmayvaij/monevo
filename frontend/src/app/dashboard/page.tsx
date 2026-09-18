@@ -8,7 +8,8 @@ import { AddTransactionDialog } from "@/components/AddTransactionDialog";
 import { EditTransactionDialog } from "@/components/EditTransactionDialog";
 import { TransferDialog } from "@/components/TransferDialog";
 import { InitialBalanceModal } from "@/components/InitialBalanceModal";
-import { ArrowDownRight, ArrowUpRight, ArrowRight, DollarSign, Trash2, Wallet, BarChart2, LineChart as LineChartIcon, CheckSquare, Calendar, TrendingUp } from "lucide-react";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { ArrowDownRight, ArrowUpRight, ArrowRight, DollarSign, Trash2, Wallet, BarChart2, LineChart as LineChartIcon, CheckSquare, Calendar, TrendingUp, Download } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { format, isSameDay } from "date-fns";
 import api from "@/lib/api";
@@ -25,6 +26,7 @@ export default function DashboardPage() {
   
   const [selectedAccount, setSelectedAccount] = useState<string>("");
   const [selectedMonth, setSelectedMonth] = useState<string>(`${new Date().getFullYear()}-${String(new Date().getMonth() + 1).padStart(2, '0')}`);
+  const [activeTab, setActiveTab] = useState("expense");
 
   const availableMonths = useMemo<string[]>(() => {
     const current = `${new Date().getFullYear()}-${String(new Date().getMonth() + 1).padStart(2, '0')}`;
@@ -36,7 +38,12 @@ export default function DashboardPage() {
 
   const monthlyOverviewData = useMemo(() => {
     if (!summary?.monthly) return [];
-    // Take up to 6 most recent months, reverse them so oldest is first (left to right)
+    const existing = summary.monthly.find((sm: any) => sm.month === selectedMonth);
+    return [existing || { month: selectedMonth, income: 0, expense: 0, investment: 0, savings: 0 }];
+  }, [summary, selectedMonth]);
+
+  const historicalMonthlyData = useMemo(() => {
+    if (!summary?.monthly) return [];
     const recentMonths = availableMonths.slice(0, 6).reverse();
     return recentMonths.map((m: string) => {
       const existing = summary.monthly.find((sm: any) => sm.month === m);
@@ -135,8 +142,12 @@ export default function DashboardPage() {
       });
     
     if (!selectedAccount) return [];
-    return displayList.filter(tx => tx.account_id === parseInt(selectedAccount) || tx.to_account_id === parseInt(selectedAccount));
-  }, [transactions, selectedAccount]);
+    return displayList.filter(tx => {
+      const isAccountMatch = tx.account_id === parseInt(selectedAccount) || tx.to_account_id === parseInt(selectedAccount);
+      const isMonthMatch = tx.date.startsWith(selectedMonth);
+      return isAccountMatch && isMonthMatch;
+    });
+  }, [transactions, selectedAccount, selectedMonth]);
 
   if (loading) return <div className="p-8">Loading dashboard...</div>;
 
@@ -206,6 +217,27 @@ export default function DashboardPage() {
   const avgDailySpending = daysInSelectedMonth > 0 ? currentMonthData.expense / daysInSelectedMonth : 0;
   const avgTxSize = expenseTxCount > 0 ? currentMonthData.expense / expenseTxCount : 0;
   
+  const exportToCSV = () => {
+    const accountName = accounts.find((a: any) => a.id.toString() === selectedAccount)?.name || 'All';
+    const headers = ['Date', 'Type', 'Category', 'Description', 'Amount', 'Running Balance'];
+    const rows = displayTransactions.map((tx: any) => [
+      format(new Date(tx.date), 'yyyy-MM-dd HH:mm:ss'),
+      tx.type,
+      tx.category,
+      tx.description || '',
+      tx.type === 'expense' || tx.type === 'transfer' ? `-${tx.amount}` : tx.amount,
+      tx.running_balance ?? '',
+    ]);
+    const csv = [headers, ...rows].map(r => r.map((v: any) => `"${String(v).replace(/"/g, '""')}"`).join(',')).join('\n');
+    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `monevo_transactions_${accountName}_${selectedMonth}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+  };
+
   return (
     <div className="space-y-8">
       <div className="flex items-center justify-between">
@@ -213,7 +245,9 @@ export default function DashboardPage() {
         <div className="flex items-center gap-2">
           <Select value={selectedMonth} onValueChange={(val) => { if (val) setSelectedMonth(val); }}>
             <SelectTrigger className="w-[180px] h-10 border-emerald-900/50 bg-emerald-950/20 text-emerald-400">
-              <SelectValue placeholder="Select Month" />
+              <SelectValue placeholder="Select Month">
+                {selectedMonth ? format(new Date(parseInt(selectedMonth.split('-')[0]), parseInt(selectedMonth.split('-')[1]) - 1), 'MMMM yyyy') : "Select Month"}
+              </SelectValue>
             </SelectTrigger>
             <SelectContent>
               {availableMonths.map((m: string) => (
@@ -457,6 +491,59 @@ export default function DashboardPage() {
           </CardContent>
         </Card>
       </div>
+
+      <Card className="mb-8">
+        <CardHeader>
+          <CardTitle>Historical Trends</CardTitle>
+          <CardDescription>Compare your performance over the last 6 months</CardDescription>
+        </CardHeader>
+        <CardContent>
+          <Tabs value={activeTab} onValueChange={(val: any) => setActiveTab(val)} className="w-full">
+            <TabsList className="mb-4">
+              <TabsTrigger value="expense">Expenses</TabsTrigger>
+              <TabsTrigger value="income">Income</TabsTrigger>
+              <TabsTrigger value="savings">Savings</TabsTrigger>
+              <TabsTrigger value="investment">Investments</TabsTrigger>
+            </TabsList>
+          </Tabs>
+          
+          <div className="h-[300px] w-full mt-2">
+            {historicalMonthlyData.length > 0 ? (
+              <ResponsiveContainer width="100%" height="100%">
+                <BarChart data={historicalMonthlyData} margin={{ top: 20, right: 10, left: 20, bottom: 0 }} maxBarSize={50}>
+                  <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="hsl(var(--border))" />
+                  <XAxis dataKey="month" stroke="hsl(var(--border))" tick={{ fill: '#888888' }} fontSize={12} tickLine={false} axisLine={false} />
+                  <YAxis stroke="hsl(var(--border))" tick={{ fill: '#888888' }} fontSize={12} tickLine={false} axisLine={false} tickFormatter={(value) => formatCurrency(value)} />
+                  <Tooltip 
+                    contentStyle={{ backgroundColor: 'hsl(var(--card))', borderColor: 'hsl(var(--border))', borderRadius: '8px' }}
+                    itemStyle={{ color: 'hsl(var(--foreground))' }}
+                    formatter={(value: any) => formatCurrency(Number(value))}
+                    labelFormatter={(label) => `Month: ${label}`}
+                  />
+                  <Bar 
+                    dataKey={activeTab} 
+                    name={activeTab.charAt(0).toUpperCase() + activeTab.slice(1)} 
+                    fill={
+                      activeTab === 'expense' ? '#ef4444' : 
+                      activeTab === 'income' ? '#10b981' : 
+                      activeTab === 'savings' ? '#facc15' : 
+                      '#3b82f6'
+                    } 
+                    radius={[4, 4, 0, 0]}
+                  >
+                    <LabelList dataKey={activeTab} position="top" formatter={(value: any) => formatCurrency(Number(value))} fill="#ffffff" fontSize={11} />
+                  </Bar>
+                </BarChart>
+              </ResponsiveContainer>
+            ) : (
+              <div className="text-muted-foreground flex flex-col items-center justify-center space-y-2 h-full">
+                <BarChart2 className="h-8 w-8 opacity-20" />
+                <span>No historical data available yet.</span>
+              </div>
+            )}
+          </div>
+        </CardContent>
+      </Card>
       <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3 mb-8">
         <Card className="col-span-1">
           <CardHeader>
@@ -576,21 +663,27 @@ export default function DashboardPage() {
 
       <Card>
         <CardHeader className="flex flex-row items-center justify-between">
-          <CardTitle className="text-xl">Recent Transactions</CardTitle>
-          <Select value={selectedAccount} onValueChange={(val) => { if (val) setSelectedAccount(val); }}>
-            <SelectTrigger className="w-[200px]">
-              <SelectValue placeholder="Select Account">
-                {accounts.find((a: any) => a.id.toString() === selectedAccount)?.name}
-              </SelectValue>
-            </SelectTrigger>
-            <SelectContent>
-              {accounts
-                .filter((acc: any) => acc.type !== 'investment')
-                .map((acc: any) => (
-                  <SelectItem key={acc.id} value={acc.id.toString()}>{acc.name}</SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
+          <CardTitle className="text-xl">Transactions</CardTitle>
+          <div className="flex items-center gap-2">
+            <Select value={selectedAccount} onValueChange={(val) => { if (val) setSelectedAccount(val); }}>
+              <SelectTrigger className="w-[200px]">
+                <SelectValue placeholder="Select Account">
+                  {accounts.find((a: any) => a.id.toString() === selectedAccount)?.name}
+                </SelectValue>
+              </SelectTrigger>
+              <SelectContent>
+                {accounts
+                  .filter((acc: any) => acc.type !== 'investment')
+                  .map((acc: any) => (
+                    <SelectItem key={acc.id} value={acc.id.toString()}>{acc.name}</SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+            <Button variant="outline" size="sm" onClick={exportToCSV} className="gap-1.5" title="Export to CSV">
+              <Download className="h-4 w-4" />
+              Export
+            </Button>
+          </div>
         </CardHeader>
         <CardContent>
           {displayTransactions.length === 0 ? (
@@ -630,7 +723,7 @@ export default function DashboardPage() {
                   return (
                     <TableRow key={tx.id}>
                       <TableCell className="font-medium">
-                        {format(new Date(tx.date), "MMM d, yyyy")}
+                        {format(new Date(tx.date), "MMM d, yyyy, h:mm a")}
                       </TableCell>
                       <TableCell>{tx.category}</TableCell>
                       <TableCell className="capitalize text-muted-foreground">
