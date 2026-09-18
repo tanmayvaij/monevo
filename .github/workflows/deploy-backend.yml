@@ -24,7 +24,7 @@ env:
   REPO_NAME: 'monevo' 
   SERVICE_NAME: 'monevo-backend'
   WIF_PROVIDER: 'projects/495375727713/locations/global/workloadIdentityPools/github-actions-pool-tf/providers/github-provider-tf'
-  WIF_SERVICE_ACCOUNT: 'project-deployer@project-e0840a4c-fbad-452d-904.iam.gserviceaccount.com'
+  WIF_SERVICE_ACCOUNT: 'monevo-deployer@project-e0840a4c-fbad-452d-904.iam.gserviceaccount.com'
 
 jobs:
   deploy:
