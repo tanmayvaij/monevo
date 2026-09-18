@@ -37,6 +37,7 @@ variable "secrets" {
     "DATABASE_URL",
     "SECRET_KEY",
     "ALGORITHM",
+    "ACCESS_TOKEN_EXPIRE_MINUTES",
     "GEMINI_API_KEY",
     "RESEND_API_KEY"
   ]
