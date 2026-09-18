@@ -35,7 +35,10 @@ variable "secrets" {
   type        = list(string)
   default     = [
     "DATABASE_URL",
-    "SECRET_KEY"
+    "SECRET_KEY",
+    "ALGORITHM",
+    "GEMINI_API_KEY",
+    "RESEND_API_KEY"
   ]
 }
 
