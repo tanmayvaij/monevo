@@ -9,7 +9,7 @@
 variable "project_id" {
   description = "Google Cloud Project ID"
   type        = string
-  default     = "intelllexosv91"
+  default     = "project-e0840a4c-fbad-452d-904"
 }
 
 variable "region" {
@@ -27,7 +27,7 @@ variable "app_name" {
 variable "github_repo" {
   description = "GitHub Repository Name (e.g. org/repo)"
   type        = string
-  default     = "IntellaxisAI/monevo"
+  default     = "tanmayvaij/monevo"
 }
 
 variable "secrets" {
@@ -42,5 +42,5 @@ variable "secrets" {
 variable "workload_identity_pool_name" {
   description = "The full resource name of the Workload Identity Pool"
   type        = string
-  default     = "projects/1001306903031/locations/global/workloadIdentityPools/github-actions-pool-tf"
+  default     = "projects/495375727713/locations/global/workloadIdentityPools/github-actions-pool-tf"
 }

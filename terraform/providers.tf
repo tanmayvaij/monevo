@@ -15,8 +15,8 @@ terraform {
   }
 
   backend "gcs" {
-    bucket = "intelllexosv91-terraform-state"
-    prefix = "terraform/state/intellaxis360"
+    bucket = "project-e0840a4c-fbad-452d-904-terraform-state"
+    prefix = "terraform/state/monevo"
   }
 }
 

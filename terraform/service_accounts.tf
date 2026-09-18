@@ -12,7 +12,7 @@
 # Deployer Service Account (For GitHub Actions)
 # ==========================================================
 resource "google_service_account" "github_deployer" {
-  account_id   = "${var.app_name}-deployer"
+  account_id   = "${substr(var.app_name, 0, 21)}-deployer"
   display_name = "GitHub Actions Deployer"
 }
 
@@ -45,7 +45,7 @@ resource "google_service_account_iam_member" "github_wif_binding" {
 # Runtime Service Account (For Cloud Run Application)
 # ==========================================================
 resource "google_service_account" "app_runtime" {
-  account_id   = "${var.app_name}-runtime"
+  account_id   = "${substr(var.app_name, 0, 22)}-runtime"
   display_name = "Cloud Run Runtime Identity"
 }
 

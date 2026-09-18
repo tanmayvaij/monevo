@@ -11,20 +11,22 @@
 name: Deploy Frontend to Cloud Run
 
 on:
-  push:
-    branches:
-      - main
-    paths:
-      - 'frontend/**'
-      - '.github/workflows/deploy-frontend.yml'
+  workflow_dispatch:
+  # TODO: You can uncomment the lines below AFTER you have successfully deployed your infrastructure
+  # push:
+  #   branches:
+  #     - main
+  #   paths:
+  #     - 'frontend/**'
+  #     - '.github/workflows/deploy-frontend.yml'
 
 env:
-  PROJECT_ID: 'intelllexosv91'
+  PROJECT_ID: 'project-e0840a4c-fbad-452d-904'
   REGION: 'europe-west1'
   REPO_NAME: 'monevo' 
   SERVICE_NAME: 'monevo-frontend'
-  WIF_PROVIDER: 'projects/1001306903031/locations/global/workloadIdentityPools/github-actions-pool-tf/providers/github-provider-tf'
-  WIF_SERVICE_ACCOUNT: 'monevo-deployer@intelllexosv91.iam.gserviceaccount.com'
+  WIF_PROVIDER: 'projects/495375727713/locations/global/workloadIdentityPools/github-actions-pool-tf/providers/github-provider-tf'
+  WIF_SERVICE_ACCOUNT: 'monevo-deployer@project-e0840a4c-fbad-452d-904.iam.gserviceaccount.com'
 
 jobs:
   deploy:
