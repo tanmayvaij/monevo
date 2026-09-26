@@ -76,75 +76,118 @@ export default function AccountsPage() {
         }} accounts={accounts} />
       </div>
       
-      <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+      <div className="space-y-8">
         {accounts.length === 0 ? (
-          <div className="col-span-full py-12 text-center text-muted-foreground border border-dashed rounded-lg bg-secondary/10">
+          <div className="py-12 text-center text-muted-foreground border border-dashed rounded-lg bg-secondary/10">
             <Landmark className="h-10 w-10 mx-auto mb-4 opacity-50" />
             <p>You don't have any accounts set up yet.</p>
           </div>
         ) : (
-          accounts.map((account: any) => (
-            <Card key={account.id} className="hover:border-primary/50 transition-colors group">
-              <CardHeader className="flex flex-row items-center gap-4 pb-4 relative">
-                <div className="p-2 bg-secondary rounded-full">
-                  {account.type === 'bank' && <Landmark className="h-5 w-5 text-primary" />}
-                  {account.type === 'cash' && <Wallet className="h-5 w-5 text-emerald-500" />}
-                  {account.type === 'credit' && <CreditCard className="h-5 w-5 text-orange-500" />}
-                  {account.type === 'borrower' && <Users className="h-5 w-5 text-purple-500" />}
-                  {account.type === 'investment' && (
-                    <>
-                      {account.asset_class === 'Equity' && <TrendingUp className="h-5 w-5 text-blue-500" />}
-                      {account.asset_class === 'Mutual Funds' && <Pickaxe className="h-5 w-5 text-blue-500" />}
-                      {account.asset_class === 'Fixed Income' && <Shield className="h-5 w-5 text-blue-500" />}
-                      {account.asset_class === 'Government' && <Landmark className="h-5 w-5 text-blue-500" />}
-                      {account.asset_class === 'Gold' && <Coins className="h-5 w-5 text-yellow-500" />}
-                      {account.asset_class === 'Real Estate' && <Building2 className="h-5 w-5 text-blue-500" />}
-                      {account.asset_class === 'Alternative' && <Bitcoin className="h-5 w-5 text-orange-500" />}
-                      {!account.asset_class && <TrendingUp className="h-5 w-5 text-blue-500" />}
-                    </>
-                  )}
+          <>
+            {accounts.some((a: any) => ['bank', 'cash', 'credit'].includes(a.type)) && (
+              <div>
+                <h2 className="text-lg font-semibold tracking-tight mb-4 flex items-center gap-2">
+                  <Landmark className="h-5 w-5 text-emerald-500" /> Bank & Wallets
+                </h2>
+                <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+                  {accounts.filter((a: any) => ['bank', 'cash', 'credit'].includes(a.type)).map((account: any) => (
+                    <AccountCard key={account.id} account={account} recurring={recurring} deleteAccount={deleteAccount} accounts={accounts} formatCurrency={formatCurrency} />
+                  ))}
                 </div>
-                <div>
-                  <CardTitle className="text-lg">{account.name}</CardTitle>
-                  <CardDescription className="capitalize">
-                    {account.type === 'investment' && account.asset_class 
-                      ? `${account.asset_class}${account.asset_subclass ? ` • ${account.asset_subclass}` : ''}`
-                      : account.type}
-                  </CardDescription>
+              </div>
+            )}
+            
+            {accounts.some((a: any) => a.type === 'investment') && (
+              <div>
+                <h2 className="text-lg font-semibold tracking-tight mb-4 flex items-center gap-2">
+                  <TrendingUp className="h-5 w-5 text-blue-500" /> Investments
+                </h2>
+                <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+                  {accounts.filter((a: any) => a.type === 'investment').map((account: any) => (
+                    <AccountCard key={account.id} account={account} recurring={recurring} deleteAccount={deleteAccount} accounts={accounts} formatCurrency={formatCurrency} />
+                  ))}
                 </div>
-                
-                <div className="flex-1" />
-                <div className="flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
-                   <EditAccountDialog account={account} onEdit={() => {
-                     mutate('/accounts');
-                     mutate('/finance/summary');
-                     mutate('/recurring');
-                   }} accounts={accounts} />
-                   <Button variant="ghost" size="icon" className="h-8 w-8 text-destructive hover:bg-destructive/10 hover:text-destructive" onClick={() => deleteAccount(account.id)}>
-                     <Trash2 className="h-4 w-4" />
-                   </Button>
+              </div>
+            )}
+
+            {accounts.some((a: any) => a.type === 'borrower') && (
+              <div>
+                <h2 className="text-lg font-semibold tracking-tight mb-4 flex items-center gap-2">
+                  <Users className="h-5 w-5 text-orange-500" /> Borrowers
+                </h2>
+                <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+                  {accounts.filter((a: any) => a.type === 'borrower').map((account: any) => (
+                    <AccountCard key={account.id} account={account} recurring={recurring} deleteAccount={deleteAccount} accounts={accounts} formatCurrency={formatCurrency} />
+                  ))}
                 </div>
-              </CardHeader>
-              <CardContent>
-                <div className="text-3xl font-bold">{formatCurrency(account.balance)}</div>
-                <p className="text-xs text-muted-foreground mt-1">Current Balance</p>
-                {(() => {
-                  const sip = recurring.find((r: any) => r.to_account_id === account.id && r.is_active);
-                  if (!sip) return null;
-                  const sipDay = new Date(sip.next_run_date).getDate();
-                  return (
-                    <div className="mt-3 inline-flex items-center rounded-md border px-2.5 py-0.5 text-xs font-semibold bg-secondary text-secondary-foreground">
-                      SIP: {formatCurrency(sip.amount)} / month 
-                      <span className="ml-1 text-muted-foreground font-normal">(on the {getOrdinalSuffix(sipDay)})</span>
-                    </div>
-                  );
-                })()}
-              </CardContent>
-            </Card>
-          ))
+              </div>
+            )}
+          </>
         )}
       </div>
     </div>
+  );
+}
+
+function AccountCard({ account, recurring, deleteAccount, accounts, formatCurrency }: { account: any, recurring: any[], deleteAccount: (id: number) => void, accounts: any[], formatCurrency: (amt: number) => string }) {
+  return (
+    <Card className="hover:border-primary/50 transition-colors group">
+      <CardHeader className="flex flex-row items-center gap-4 pb-4 relative">
+        <div className="p-2 bg-secondary rounded-full">
+          {account.type === 'bank' && <Landmark className="h-5 w-5 text-primary" />}
+          {account.type === 'cash' && <Wallet className="h-5 w-5 text-emerald-500" />}
+          {account.type === 'credit' && <CreditCard className="h-5 w-5 text-orange-500" />}
+          {account.type === 'borrower' && <Users className="h-5 w-5 text-purple-500" />}
+          {account.type === 'investment' && (
+            <>
+              {account.asset_class === 'Equity' && <TrendingUp className="h-5 w-5 text-blue-500" />}
+              {account.asset_class === 'Mutual Funds' && <Pickaxe className="h-5 w-5 text-blue-500" />}
+              {account.asset_class === 'Fixed Income' && <Shield className="h-5 w-5 text-blue-500" />}
+              {account.asset_class === 'Government' && <Landmark className="h-5 w-5 text-blue-500" />}
+              {account.asset_class === 'Gold' && <Coins className="h-5 w-5 text-yellow-500" />}
+              {account.asset_class === 'Real Estate' && <Building2 className="h-5 w-5 text-blue-500" />}
+              {account.asset_class === 'Alternative' && <Bitcoin className="h-5 w-5 text-orange-500" />}
+              {!account.asset_class && <TrendingUp className="h-5 w-5 text-blue-500" />}
+            </>
+          )}
+        </div>
+        <div>
+          <CardTitle className="text-lg">{account.name}</CardTitle>
+          <CardDescription className="capitalize">
+            {account.type === 'investment' && account.asset_class 
+              ? `${account.asset_class}${account.asset_subclass ? ` • ${account.asset_subclass}` : ''}`
+              : account.type}
+          </CardDescription>
+        </div>
+        
+        <div className="flex-1" />
+        <div className="flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
+            <EditAccountDialog account={account} onEdit={() => {
+              mutate('/accounts');
+              mutate('/finance/summary');
+              mutate('/recurring');
+            }} accounts={accounts} />
+            <Button variant="ghost" size="icon" className="h-8 w-8 text-destructive hover:bg-destructive/10 hover:text-destructive" onClick={() => deleteAccount(account.id)}>
+              <Trash2 className="h-4 w-4" />
+            </Button>
+        </div>
+      </CardHeader>
+      <CardContent>
+        <div className="text-3xl font-bold">{formatCurrency(account.balance)}</div>
+        <p className="text-xs text-muted-foreground mt-1">Current Balance</p>
+        {(() => {
+          const sip = recurring.find((r: any) => r.to_account_id === account.id && r.is_active);
+          if (!sip) return null;
+          const sipDay = new Date(sip.next_run_date).getDate();
+          return (
+            <div className="mt-3 inline-flex items-center rounded-md border px-2.5 py-0.5 text-xs font-semibold bg-secondary text-secondary-foreground">
+              SIP: {formatCurrency(sip.amount)} / month 
+              <span className="ml-1 text-muted-foreground font-normal">(on the {getOrdinalSuffix(sipDay)})</span>
+            </div>
+          );
+        })()}
+      </CardContent>
+    </Card>
   );
 }
 
