@@ -8,7 +8,6 @@ import { AddTransactionDialog } from "@/components/AddTransactionDialog";
 import { EditTransactionDialog } from "@/components/EditTransactionDialog";
 import { TransferDialog } from "@/components/TransferDialog";
 import { InitialBalanceModal } from "@/components/InitialBalanceModal";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { ArrowDownRight, ArrowUpRight, ArrowRight, DollarSign, Trash2, Wallet, BarChart2, LineChart as LineChartIcon, CheckSquare, Calendar, TrendingUp, Download, Landmark, CreditCard, Users } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { format, isSameDay } from "date-fns";
@@ -311,18 +310,12 @@ export default function DashboardPage() {
 
       {/* Accounts Row */}
       {summary.accounts && summary.accounts.length > 0 && (
-        <div className="mb-8">
-          <Tabs defaultValue="liquid" className="w-full">
-            <div className="flex items-center justify-between mb-4">
-              <h2 className="text-lg font-semibold tracking-tight">Your Accounts</h2>
-              <TabsList>
-                <TabsTrigger value="liquid">Bank & Wallets</TabsTrigger>
-                {summary.accounts.some((a: any) => a.type === 'investment') && <TabsTrigger value="investment">Investments</TabsTrigger>}
-                {summary.accounts.some((a: any) => a.type === 'borrower') && <TabsTrigger value="borrower">Borrowers</TabsTrigger>}
-              </TabsList>
-            </div>
-            
-            <TabsContent value="liquid" className="mt-0">
+        <div className="mb-8 space-y-6">
+          {summary.accounts.some((a: any) => ['bank', 'cash', 'credit'].includes(a.type)) && (
+            <div>
+              <h2 className="text-lg font-semibold tracking-tight mb-3 flex items-center gap-2">
+                <Landmark className="h-5 w-5 text-emerald-500" /> Bank & Wallets
+              </h2>
               <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
                 {summary.accounts.filter((a: any) => ['bank', 'cash', 'credit'].includes(a.type)).map((acc: any) => (
                   <Card key={acc.id} className="bg-secondary/20 hover:border-primary/30 transition-colors">
@@ -343,9 +336,14 @@ export default function DashboardPage() {
                   </Card>
                 ))}
               </div>
-            </TabsContent>
-            
-            <TabsContent value="investment" className="mt-0">
+            </div>
+          )}
+          
+          {summary.accounts.some((a: any) => a.type === 'investment') && (
+            <div>
+              <h2 className="text-lg font-semibold tracking-tight mb-3 flex items-center gap-2">
+                <TrendingUp className="h-5 w-5 text-blue-500" /> Investments
+              </h2>
               <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
                 {summary.accounts.filter((a: any) => a.type === 'investment').map((acc: any) => (
                   <Card key={acc.id} className="bg-secondary/20 hover:border-blue-500/30 transition-colors">
@@ -364,9 +362,14 @@ export default function DashboardPage() {
                   </Card>
                 ))}
               </div>
-            </TabsContent>
+            </div>
+          )}
 
-            <TabsContent value="borrower" className="mt-0">
+          {summary.accounts.some((a: any) => a.type === 'borrower') && (
+            <div>
+              <h2 className="text-lg font-semibold tracking-tight mb-3 flex items-center gap-2">
+                <Users className="h-5 w-5 text-orange-500" /> Borrowers
+              </h2>
               <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
                 {summary.accounts.filter((a: any) => a.type === 'borrower').map((acc: any) => (
                   <Card key={acc.id} className="bg-secondary/20 hover:border-orange-500/30 transition-colors">
@@ -385,8 +388,8 @@ export default function DashboardPage() {
                   </Card>
                 ))}
               </div>
-            </TabsContent>
-          </Tabs>
+            </div>
+          )}
         </div>
       )}
 
