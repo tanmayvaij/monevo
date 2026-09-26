@@ -843,7 +843,7 @@ export default function DashboardPage() {
                       </TableCell>
                       <TableCell>{tx.category}</TableCell>
                       <TableCell className="capitalize text-muted-foreground">
-                        {tx.category === 'Balance Adjustment' ? 'Adjustment' : tx.type.replace('_', ' ')}
+                        {tx.category === 'Balance Adjustment' ? 'Adjustment' : tx.category === 'Loan Repayment' ? 'Repayment' : tx.type.replace('_', ' ')}
                       </TableCell>
                       <TableCell className="text-muted-foreground">{tx.description || "-"}</TableCell>
                       <TableCell className={`text-right font-medium ${displayStyle.color}`}>
