@@ -137,3 +137,30 @@ class SentEmailResponse(SentEmailBase):
     
     class Config:
         from_attributes = True
+
+class LentMoneyBase(BaseModel):
+    person_name: str
+    amount: float
+    date_lent: Optional[datetime] = None
+    due_date: Optional[datetime] = None
+    status: str = "pending"
+    notes: Optional[str] = None
+
+class LentMoneyCreate(LentMoneyBase):
+    pass
+
+class LentMoneyUpdate(BaseModel):
+    person_name: Optional[str] = None
+    amount: Optional[float] = None
+    date_lent: Optional[datetime] = None
+    due_date: Optional[datetime] = None
+    status: Optional[str] = None
+    notes: Optional[str] = None
+
+class LentMoneyResponse(LentMoneyBase):
+    id: int
+    user_id: int
+    date_lent: datetime
+
+    class Config:
+        from_attributes = True
