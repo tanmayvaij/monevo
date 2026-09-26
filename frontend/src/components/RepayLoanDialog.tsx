@@ -50,6 +50,7 @@ export function RepayLoanDialog({ borrowerAccount, onRepay }: { borrowerAccount:
         from_account_id: borrowerAccount.id,
         to_account_id: parseInt(toAccountId),
         amount: parseFloat(amount),
+        category: "Loan Repayment",
         description,
         date: new Date(date).toISOString()
       });

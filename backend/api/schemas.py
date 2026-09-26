@@ -79,6 +79,7 @@ class TransferCreate(BaseModel):
     to_account_id: int
     amount: float
     description: Optional[str] = None
+    category: Optional[str] = None
     date: Optional[datetime] = None
 
 class RecurringTransactionCreate(BaseModel):

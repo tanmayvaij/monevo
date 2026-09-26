@@ -826,6 +826,15 @@ export default function DashboardPage() {
                       runningBalance = tx.running_balance_dest;
                     }
                   }
+                  
+                  const accountObj = summary.accounts?.find((a: any) => a.id.toString() === selectedAccount);
+                  if (accountObj?.type === 'borrower') {
+                    if (displayStyle.sign === '+') {
+                      displayStyle = { ...displayStyle, color: 'text-orange-500' };
+                    } else if (displayStyle.sign === '-') {
+                      displayStyle = { ...displayStyle, color: 'text-emerald-500' };
+                    }
+                  }
 
                   return (
                     <TableRow key={tx.id}>
