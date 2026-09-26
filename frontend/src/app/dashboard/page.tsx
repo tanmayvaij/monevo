@@ -312,13 +312,13 @@ export default function DashboardPage() {
       {/* Accounts Row */}
       {summary.accounts && summary.accounts.length > 0 && (
         <div className="mb-8 space-y-6">
-          {summary.accounts.some((a: any) => ['bank', 'cash', 'credit'].includes(a.type)) && (
+          {summary.accounts.some((a: any) => ['bank', 'cash'].includes(a.type)) && (
             <div>
               <h2 className="text-lg font-semibold tracking-tight mb-3 flex items-center gap-2">
                 <Landmark className="h-5 w-5 text-emerald-500" /> Bank & Wallets
               </h2>
               <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
-                {summary.accounts.filter((a: any) => ['bank', 'cash', 'credit'].includes(a.type)).map((acc: any) => (
+                {summary.accounts.filter((a: any) => ['bank', 'cash'].includes(a.type)).map((acc: any) => (
                   <Card key={acc.id} className="bg-secondary/20 hover:border-primary/30 transition-colors">
                     <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
                       <CardTitle className="text-sm font-medium truncate pr-2" title={acc.name}>
@@ -326,13 +326,50 @@ export default function DashboardPage() {
                       </CardTitle>
                       {acc.type === 'bank' && <Landmark className="h-4 w-4 text-emerald-500 shrink-0" />}
                       {acc.type === 'cash' && <Wallet className="h-4 w-4 text-emerald-500 shrink-0" />}
-                      {acc.type === 'credit' && <CreditCard className="h-4 w-4 text-orange-500 shrink-0" />}
                     </CardHeader>
                     <CardContent>
                       <div className="text-2xl font-bold">{formatCurrency(acc.balance)}</div>
                       <p className="text-xs text-muted-foreground capitalize mt-1">
                         {acc.type} Balance
                       </p>
+                    </CardContent>
+                  </Card>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {summary.accounts.some((a: any) => a.type === 'credit') && (
+            <div>
+              <h2 className="text-lg font-semibold tracking-tight mb-3 flex items-center gap-2">
+                <CreditCard className="h-5 w-5 text-orange-500" /> Credit Cards & Pay Later
+              </h2>
+              <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
+                {summary.accounts.filter((a: any) => a.type === 'credit').map((acc: any) => (
+                  <Card key={acc.id} className="bg-secondary/20 hover:border-orange-500/30 transition-colors">
+                    <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+                      <CardTitle className="text-sm font-medium truncate pr-2" title={acc.name}>
+                        {acc.name}
+                      </CardTitle>
+                      <CreditCard className="h-4 w-4 text-orange-500 shrink-0" />
+                    </CardHeader>
+                    <CardContent>
+                      <div className="text-2xl font-bold text-orange-500">{formatCurrency(acc.balance)}</div>
+                      <p className="text-xs text-muted-foreground mt-1">
+                        Outstanding Balance
+                      </p>
+                      {acc.credit_limit ? (
+                        <div className="mt-3 text-xs text-muted-foreground bg-secondary/30 p-2 rounded-md">
+                          <div className="flex justify-between mb-1">
+                            <span>Available:</span>
+                            <span className="font-semibold text-foreground">{formatCurrency(acc.credit_limit + acc.balance)}</span>
+                          </div>
+                          <div className="flex justify-between">
+                            <span>Limit:</span>
+                            <span>{formatCurrency(acc.credit_limit)}</span>
+                          </div>
+                        </div>
+                      ) : null}
                     </CardContent>
                   </Card>
                 ))}

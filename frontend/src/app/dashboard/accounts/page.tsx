@@ -84,13 +84,26 @@ export default function AccountsPage() {
           </div>
         ) : (
           <>
-            {accounts.some((a: any) => ['bank', 'cash', 'credit'].includes(a.type)) && (
+            {accounts.some((a: any) => ['bank', 'cash'].includes(a.type)) && (
               <div>
                 <h2 className="text-lg font-semibold tracking-tight mb-4 flex items-center gap-2">
                   <Landmark className="h-5 w-5 text-emerald-500" /> Bank & Wallets
                 </h2>
                 <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
-                  {accounts.filter((a: any) => ['bank', 'cash', 'credit'].includes(a.type)).map((account: any) => (
+                  {accounts.filter((a: any) => ['bank', 'cash'].includes(a.type)).map((account: any) => (
+                    <AccountCard key={account.id} account={account} recurring={recurring} deleteAccount={deleteAccount} accounts={accounts} formatCurrency={formatCurrency} />
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {accounts.some((a: any) => a.type === 'credit') && (
+              <div>
+                <h2 className="text-lg font-semibold tracking-tight mb-4 flex items-center gap-2">
+                  <CreditCard className="h-5 w-5 text-orange-500" /> Credit Cards & Pay Later
+                </h2>
+                <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+                  {accounts.filter((a: any) => a.type === 'credit').map((account: any) => (
                     <AccountCard key={account.id} account={account} recurring={recurring} deleteAccount={deleteAccount} accounts={accounts} formatCurrency={formatCurrency} />
                   ))}
                 </div>
