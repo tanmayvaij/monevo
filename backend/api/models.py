@@ -127,7 +127,6 @@ class LentMoney(Base):
     person_name = Column(String, nullable=False)
     amount = Column(Float, nullable=False)
     date_lent = Column(DateTime, default=lambda: datetime.now(timezone.utc))
-    due_date = Column(DateTime, nullable=True)
     status = Column(String, default="pending") # pending, paid, partially_paid
     notes = Column(String, nullable=True)
     user_id = Column(Integer, ForeignKey("users.id"))

@@ -110,12 +110,6 @@ export default function LentMoneyPage() {
                 <div className="text-3xl font-bold">{formatCurrency(record.amount)}</div>
                 {record.notes && <p className="text-sm text-muted-foreground mt-2 line-clamp-2">{record.notes}</p>}
                 
-                {record.due_date && record.status !== 'paid' && (
-                  <div className="mt-3 inline-flex items-center rounded-md border px-2.5 py-0.5 text-xs font-semibold bg-secondary text-secondary-foreground">
-                    Due: {new Date(record.due_date).toLocaleDateString()}
-                  </div>
-                )}
-                
                 {record.status !== 'paid' && (
                   <div className="mt-4 pt-4 border-t">
                     <Button variant="outline" className="w-full gap-2 text-emerald-500 hover:text-emerald-600 hover:bg-emerald-50" onClick={() => markAsPaid(record.id)}>
@@ -137,7 +131,6 @@ function AddLentMoneyDialog({ onAdd }: { onAdd: () => void }) {
   const [personName, setPersonName] = useState("");
   const [amount, setAmount] = useState("");
   const [notes, setNotes] = useState("");
-  const [dueDate, setDueDate] = useState("");
   const [loading, setLoading] = useState(false);
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -148,8 +141,7 @@ function AddLentMoneyDialog({ onAdd }: { onAdd: () => void }) {
       const payload: any = { 
         person_name: personName, 
         amount: parseFloat(amount),
-        notes: notes || undefined,
-        due_date: dueDate ? new Date(dueDate).toISOString() : undefined
+        notes: notes || undefined
       };
       
       await api.post("/lent-money", payload);
@@ -158,7 +150,6 @@ function AddLentMoneyDialog({ onAdd }: { onAdd: () => void }) {
       setPersonName("");
       setAmount("");
       setNotes("");
-      setDueDate("");
       onAdd();
     } catch (err) {
       console.error(err);
@@ -202,14 +193,6 @@ function AddLentMoneyDialog({ onAdd }: { onAdd: () => void }) {
             />
           </div>
           <div className="space-y-2">
-            <Label>Due Date (Optional)</Label>
-            <Input 
-              type="date"
-              value={dueDate} 
-              onChange={(e) => setDueDate(e.target.value)} 
-            />
-          </div>
-          <div className="space-y-2">
             <Label>Notes (Optional)</Label>
             <Textarea
               value={notes} 
@@ -232,7 +215,6 @@ function EditLentMoneyDialog({ record, onEdit }: { record: any, onEdit: () => vo
   const [personName, setPersonName] = useState(record.person_name);
   const [amount, setAmount] = useState(record.amount.toString());
   const [notes, setNotes] = useState(record.notes || "");
-  const [dueDate, setDueDate] = useState(record.due_date ? new Date(record.due_date).toISOString().split('T')[0] : "");
   const [status, setStatus] = useState(record.status);
   const [loading, setLoading] = useState(false);
 
@@ -245,7 +227,6 @@ function EditLentMoneyDialog({ record, onEdit }: { record: any, onEdit: () => vo
         person_name: personName, 
         amount: parseFloat(amount),
         notes: notes || null,
-        due_date: dueDate ? new Date(dueDate).toISOString() : null,
         status: status
       };
       
@@ -306,14 +287,6 @@ function EditLentMoneyDialog({ record, onEdit }: { record: any, onEdit: () => vo
                 <SelectItem value="paid">Paid</SelectItem>
               </SelectContent>
             </Select>
-          </div>
-          <div className="space-y-2">
-            <Label>Due Date (Optional)</Label>
-            <Input 
-              type="date"
-              value={dueDate} 
-              onChange={(e) => setDueDate(e.target.value)} 
-            />
           </div>
           <div className="space-y-2">
             <Label>Notes (Optional)</Label>

@@ -142,7 +142,6 @@ class LentMoneyBase(BaseModel):
     person_name: str
     amount: float
     date_lent: Optional[datetime] = None
-    due_date: Optional[datetime] = None
     status: str = "pending"
     notes: Optional[str] = None
 
@@ -153,7 +152,6 @@ class LentMoneyUpdate(BaseModel):
     person_name: Optional[str] = None
     amount: Optional[float] = None
     date_lent: Optional[datetime] = None
-    due_date: Optional[datetime] = None
     status: Optional[str] = None
     notes: Optional[str] = None
 
