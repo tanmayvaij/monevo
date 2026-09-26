@@ -19,7 +19,6 @@ class User(Base):
     tasks = relationship("Task", back_populates="owner")
     chat_messages = relationship("ChatMessage", back_populates="owner")
     chat_sessions = relationship("ChatSession", back_populates="owner")
-    lent_moneys = relationship("LentMoney", back_populates="owner")
 class Account(Base):
     __tablename__ = "accounts"
     
@@ -119,16 +118,3 @@ class ChatMessage(Base):
     
     owner = relationship("User", back_populates="chat_messages")
     session = relationship("ChatSession", back_populates="messages")
-
-class LentMoney(Base):
-    __tablename__ = "lent_moneys"
-
-    id = Column(Integer, primary_key=True, index=True)
-    person_name = Column(String, nullable=False)
-    amount = Column(Float, nullable=False)
-    date_lent = Column(DateTime, default=lambda: datetime.now(timezone.utc))
-    status = Column(String, default="pending") # pending, paid, partially_paid
-    notes = Column(String, nullable=True)
-    user_id = Column(Integer, ForeignKey("users.id"))
-
-    owner = relationship("User", back_populates="lent_moneys")

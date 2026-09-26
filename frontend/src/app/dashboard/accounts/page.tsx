@@ -10,7 +10,7 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, Di
 import api from "@/lib/api";
 import useSWR, { mutate } from "swr";
 import fetcher from "@/lib/fetcher";
-import { Wallet, Landmark, CreditCard, PlusCircle, TrendingUp, Pickaxe, Coins, Building2, Shield, Bitcoin, Edit, Trash2 } from "lucide-react";
+import { Wallet, Landmark, CreditCard, PlusCircle, TrendingUp, Pickaxe, Coins, Building2, Shield, Bitcoin, Edit, Trash2, Users } from "lucide-react";
 
 const ASSET_CLASSES: Record<string, string[]> = {
   "Equity": ["Stocks", "ETFs", "ESOPs"],
@@ -90,6 +90,7 @@ export default function AccountsPage() {
                   {account.type === 'bank' && <Landmark className="h-5 w-5 text-primary" />}
                   {account.type === 'cash' && <Wallet className="h-5 w-5 text-emerald-500" />}
                   {account.type === 'credit' && <CreditCard className="h-5 w-5 text-orange-500" />}
+                  {account.type === 'borrower' && <Users className="h-5 w-5 text-purple-500" />}
                   {account.type === 'investment' && (
                     <>
                       {account.asset_class === 'Equity' && <TrendingUp className="h-5 w-5 text-blue-500" />}
@@ -227,6 +228,7 @@ function AddAccountDialog({ onAdd, accounts }: { onAdd: () => void, accounts: an
                 <SelectItem value="bank">Bank Account</SelectItem>
                 <SelectItem value="cash">Cash Wallet</SelectItem>
                 <SelectItem value="credit">Credit Card</SelectItem>
+                <SelectItem value="borrower">Borrower (Money Lent)</SelectItem>
                 <SelectItem value="investment">Investment / Brokerage</SelectItem>
               </SelectContent>
             </Select>
@@ -390,6 +392,7 @@ function EditAccountDialog({ account, onEdit, accounts }: { account: any, onEdit
                 <SelectItem value="bank">Bank Account</SelectItem>
                 <SelectItem value="cash">Cash Wallet</SelectItem>
                 <SelectItem value="credit">Credit Card</SelectItem>
+                <SelectItem value="borrower">Borrower (Money Lent)</SelectItem>
                 <SelectItem value="investment">Investment / Brokerage</SelectItem>
               </SelectContent>
             </Select>

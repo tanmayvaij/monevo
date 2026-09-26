@@ -1,6 +1,6 @@
 "use client"
 
-import { Home, Wallet, Settings, Landmark, Sparkles, CheckSquare, Mail, LogOut, User as UserIcon, HandCoins } from "lucide-react"
+import { Home, Wallet, Settings, Landmark, Sparkles, CheckSquare, Mail, LogOut, User as UserIcon } from "lucide-react"
 import {
   Sidebar,
   SidebarContent,
@@ -26,7 +26,6 @@ const itemGroups = [
     items: [
       { title: "Overview", url: "/dashboard", icon: Home },
       { title: "Accounts", url: "/dashboard/accounts", icon: Wallet },
-      { title: "Lent Money", url: "/dashboard/lent-money", icon: HandCoins },
     ]
   },
   {

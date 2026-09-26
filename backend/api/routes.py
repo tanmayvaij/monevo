@@ -315,8 +315,7 @@ def get_finance_summary(db: Session = Depends(database.get_db), current_user: mo
     total_invested = invested_accounts_balance + legacy_invested
     
     legacy_total_lent = sum(t.amount for t in transactions if t.type in ['loan_given', 'initial_loan_given']) - sum(t.amount for t in transactions if t.type == 'loan_repaid')
-    lent_records = db.query(models.LentMoney).filter(models.LentMoney.user_id == current_user.id, models.LentMoney.status != 'paid').all()
-    active_lent = sum(l.amount for l in lent_records)
+    active_lent = sum(acc['balance'] for acc in account_balances if acc['type'] == 'borrower')
     total_lent = legacy_total_lent + active_lent
     
     net_worth = liquid_balance + total_invested + total_lent
@@ -366,40 +365,3 @@ def get_finance_summary(db: Session = Depends(database.get_db), current_user: mo
         "balance_history": balance_history
     }
 
-@router.post("/lent-money", response_model=schemas.LentMoneyResponse)
-def create_lent_money(lent: schemas.LentMoneyCreate, db: Session = Depends(database.get_db), current_user: models.User = Depends(get_current_user)):
-    db_lent = models.LentMoney(**lent.model_dump(), user_id=current_user.id)
-    if not db_lent.date_lent:
-        db_lent.date_lent = datetime.now(timezone.utc)
-    db.add(db_lent)
-    db.commit()
-    db.refresh(db_lent)
-    return db_lent
-
-@router.get("/lent-money", response_model=list[schemas.LentMoneyResponse])
-def get_lent_moneys(db: Session = Depends(database.get_db), current_user: models.User = Depends(get_current_user)):
-    return db.query(models.LentMoney).filter(models.LentMoney.user_id == current_user.id).order_by(models.LentMoney.date_lent.desc()).all()
-
-@router.put("/lent-money/{lent_id}", response_model=schemas.LentMoneyResponse)
-def update_lent_money(lent_id: int, lent_update: schemas.LentMoneyUpdate, db: Session = Depends(database.get_db), current_user: models.User = Depends(get_current_user)):
-    lent_record = db.query(models.LentMoney).filter(models.LentMoney.id == lent_id, models.LentMoney.user_id == current_user.id).first()
-    if not lent_record:
-        raise HTTPException(status_code=404, detail="Lent money record not found")
-    
-    update_data = lent_update.model_dump(exclude_unset=True)
-    for key, value in update_data.items():
-        setattr(lent_record, key, value)
-        
-    db.commit()
-    db.refresh(lent_record)
-    return lent_record
-
-@router.delete("/lent-money/{lent_id}")
-def delete_lent_money(lent_id: int, db: Session = Depends(database.get_db), current_user: models.User = Depends(get_current_user)):
-    lent_record = db.query(models.LentMoney).filter(models.LentMoney.id == lent_id, models.LentMoney.user_id == current_user.id).first()
-    if not lent_record:
-        raise HTTPException(status_code=404, detail="Lent money record not found")
-    
-    db.delete(lent_record)
-    db.commit()
-    return {"message": "Lent money record deleted successfully"}
