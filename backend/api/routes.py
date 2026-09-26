@@ -305,6 +305,7 @@ def get_finance_summary(db: Session = Depends(database.get_db), current_user: mo
             "type": acc.type,
             "asset_class": acc.asset_class,
             "asset_subclass": acc.asset_subclass,
+            "credit_limit": acc.credit_limit,
             "balance": acc_inflows - acc_outflows
         })
         

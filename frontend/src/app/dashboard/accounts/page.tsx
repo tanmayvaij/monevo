@@ -455,16 +455,18 @@ function EditAccountDialog({ account, onEdit, accounts }: { account: any, onEdit
               required
             />
           </div>
-          <div className="space-y-2">
-            <Label>Current Balance</Label>
-            <Input 
-              type="number"
-              step="0.01"
-              value={balance} 
-              onChange={(e) => setBalance(e.target.value)} 
-              required
-            />
-          </div>
+          {type !== "credit" && (
+            <div className="space-y-2">
+              <Label>Current Balance</Label>
+              <Input 
+                type="number"
+                step="0.01"
+                value={balance} 
+                onChange={(e) => setBalance(e.target.value)} 
+                required
+              />
+            </div>
+          )}
 
           <div className="space-y-2">
             <Label>Type</Label>
