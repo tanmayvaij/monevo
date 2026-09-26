@@ -8,11 +8,13 @@ import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import api from "@/lib/api";
 import { CheckCircle2 } from "lucide-react";
+import { format } from "date-fns";
 
 export function RepayLoanDialog({ borrowerAccount, onRepay }: { borrowerAccount: any, onRepay: () => void }) {
   const [open, setOpen] = useState(false);
   const [amount, setAmount] = useState(borrowerAccount.balance ? borrowerAccount.balance.toString() : "");
   const [description, setDescription] = useState(`Repayment from ${borrowerAccount.name}`);
+  const [date, setDate] = useState("");
   const [toAccountId, setToAccountId] = useState("");
   const [accounts, setAccounts] = useState<any[]>([]);
   const [loading, setLoading] = useState(false);
@@ -21,6 +23,7 @@ export function RepayLoanDialog({ borrowerAccount, onRepay }: { borrowerAccount:
     if (open) {
       setAmount(borrowerAccount.balance ? borrowerAccount.balance.toString() : "");
       setDescription(`Repayment from ${borrowerAccount.name}`);
+      setDate(format(new Date(), "yyyy-MM-dd'T'HH:mm"));
       const fetchAccounts = async () => {
         try {
           const res = await api.get("/accounts");
@@ -47,7 +50,8 @@ export function RepayLoanDialog({ borrowerAccount, onRepay }: { borrowerAccount:
         from_account_id: borrowerAccount.id,
         to_account_id: parseInt(toAccountId),
         amount: parseFloat(amount),
-        description
+        description,
+        date: new Date(date).toISOString()
       });
       setOpen(false);
       onRepay();
@@ -114,6 +118,16 @@ export function RepayLoanDialog({ borrowerAccount, onRepay }: { borrowerAccount:
             <div className="space-y-2">
               <Label>Description (Optional)</Label>
               <Input value={description} onChange={(e) => setDescription(e.target.value)} />
+            </div>
+
+            <div className="space-y-2">
+              <Label>Date & Time</Label>
+              <Input 
+                type="datetime-local" 
+                value={date} 
+                onChange={(e) => setDate(e.target.value)} 
+                required 
+              />
             </div>
             
             <Button type="submit" className="w-full bg-orange-600 hover:bg-orange-700 text-white" disabled={loading || !toAccountId}>

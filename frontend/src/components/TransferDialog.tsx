@@ -8,11 +8,13 @@ import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import api from "@/lib/api";
 import { ArrowRightLeft } from "lucide-react";
+import { format } from "date-fns";
 
 export function TransferDialog({ onTransfer }: { onTransfer: () => void }) {
   const [open, setOpen] = useState(false);
   const [amount, setAmount] = useState("");
   const [description, setDescription] = useState("");
+  const [date, setDate] = useState("");
   const [fromAccountId, setFromAccountId] = useState("");
   const [toAccountId, setToAccountId] = useState("");
   const [accounts, setAccounts] = useState<any[]>([]);
@@ -24,7 +26,9 @@ export function TransferDialog({ onTransfer }: { onTransfer: () => void }) {
   };
 
   useEffect(() => {
-    const fetchAccounts = async () => {
+    if (open) {
+      setDate(format(new Date(), "yyyy-MM-dd'T'HH:mm"));
+      const fetchAccounts = async () => {
       try {
         const res = await api.get("/accounts");
         setAccounts(res.data);
@@ -36,7 +40,8 @@ export function TransferDialog({ onTransfer }: { onTransfer: () => void }) {
         console.error(err);
       }
     };
-    if (open) fetchAccounts();
+      fetchAccounts();
+    }
   }, [open]);
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -49,7 +54,8 @@ export function TransferDialog({ onTransfer }: { onTransfer: () => void }) {
         from_account_id: parseInt(fromAccountId),
         to_account_id: parseInt(toAccountId),
         amount: parseFloat(amount),
-        description
+        description,
+        date: new Date(date).toISOString()
       });
       setOpen(false);
       onTransfer();
@@ -120,6 +126,16 @@ export function TransferDialog({ onTransfer }: { onTransfer: () => void }) {
             <div className="space-y-2">
               <Label htmlFor="description">Description (Optional)</Label>
               <Input id="description" value={description} onChange={(e) => setDescription(e.target.value)} placeholder="e.g. SIP deposit" />
+            </div>
+
+            <div className="space-y-2">
+              <Label>Date & Time</Label>
+              <Input 
+                type="datetime-local" 
+                value={date} 
+                onChange={(e) => setDate(e.target.value)} 
+                required 
+              />
             </div>
             
             <Button type="submit" className="w-full" disabled={loading || fromAccountId === toAccountId}>
