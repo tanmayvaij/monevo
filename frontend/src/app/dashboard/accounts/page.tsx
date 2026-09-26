@@ -175,6 +175,20 @@ function AccountCard({ account, recurring, deleteAccount, accounts, formatCurren
       <CardContent>
         <div className="text-3xl font-bold">{formatCurrency(account.balance)}</div>
         <p className="text-xs text-muted-foreground mt-1">Current Balance</p>
+        
+        {account.type === 'credit' && account.credit_limit ? (
+          <div className="mt-3 text-xs text-muted-foreground bg-secondary/30 p-2 rounded-md">
+            <div className="flex justify-between mb-1">
+              <span>Available Credit:</span>
+              <span className="font-semibold text-foreground">{formatCurrency(account.credit_limit + account.balance)}</span>
+            </div>
+            <div className="flex justify-between">
+              <span>Total Limit:</span>
+              <span>{formatCurrency(account.credit_limit)}</span>
+            </div>
+          </div>
+        ) : null}
+
         {(() => {
           const sip = recurring.find((r: any) => r.to_account_id === account.id && r.is_active);
           if (!sip) return null;
@@ -198,6 +212,7 @@ function AddAccountDialog({ onAdd, accounts }: { onAdd: () => void, accounts: an
   const [initialBalance, setInitialBalance] = useState("");
   const [assetClass, setAssetClass] = useState("");
   const [assetSubclass, setAssetSubclass] = useState("");
+  const [creditLimit, setCreditLimit] = useState("");
   const [loading, setLoading] = useState(false);
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -209,6 +224,9 @@ function AddAccountDialog({ onAdd, accounts }: { onAdd: () => void, accounts: an
       if (type === "investment" && assetClass) {
         payload.asset_class = assetClass;
         if (assetSubclass) payload.asset_subclass = assetSubclass;
+      }
+      if (type === "credit" && creditLimit) {
+        payload.credit_limit = parseFloat(creditLimit) || null;
       }
       const accountRes = await api.post("/accounts", payload);
       
@@ -231,6 +249,7 @@ function AddAccountDialog({ onAdd, accounts }: { onAdd: () => void, accounts: an
       setInitialBalance("");
       setAssetClass("");
       setAssetSubclass("");
+      setCreditLimit("");
       onAdd();
     } catch (err) {
       console.error(err);
@@ -293,6 +312,19 @@ function AddAccountDialog({ onAdd, accounts }: { onAdd: () => void, accounts: an
             </p>
           )}
 
+          {type === "credit" && (
+            <div className="space-y-2 border-t pt-4 mt-2">
+              <Label>Credit Limit (Optional)</Label>
+              <Input 
+                type="number" 
+                step="0.01" 
+                value={creditLimit} 
+                onChange={(e) => setCreditLimit(e.target.value)} 
+                placeholder="e.g. 50000" 
+              />
+            </div>
+          )}
+
           {type === "investment" && (
             <div className="space-y-4 border-t pt-4 mt-2">
               <div className="space-y-2">
@@ -350,6 +382,7 @@ function EditAccountDialog({ account, onEdit, accounts }: { account: any, onEdit
   const [balance, setBalance] = useState(account.balance ? account.balance.toString() : "0");
   const [assetClass, setAssetClass] = useState(account.asset_class || "");
   const [assetSubclass, setAssetSubclass] = useState(account.asset_subclass || "");
+  const [creditLimit, setCreditLimit] = useState(account.credit_limit ? account.credit_limit.toString() : "");
   
   const [loading, setLoading] = useState(false);
 
@@ -361,6 +394,7 @@ function EditAccountDialog({ account, onEdit, accounts }: { account: any, onEdit
       setBalance(account.balance ? account.balance.toString() : "0");
       setAssetClass(account.asset_class || "");
       setAssetSubclass(account.asset_subclass || "");
+      setCreditLimit(account.credit_limit ? account.credit_limit.toString() : "");
     }
   }, [open, account]);
 
@@ -378,6 +412,9 @@ function EditAccountDialog({ account, onEdit, accounts }: { account: any, onEdit
       if (type === "investment" && assetClass) {
         payload.asset_class = assetClass;
         if (assetSubclass) payload.asset_subclass = assetSubclass;
+      }
+      if (type === "credit") {
+        payload.credit_limit = creditLimit ? parseFloat(creditLimit) : null;
       }
       await api.put(`/accounts/${account.id}`, payload);
       
@@ -440,6 +477,19 @@ function EditAccountDialog({ account, onEdit, accounts }: { account: any, onEdit
               </SelectContent>
             </Select>
           </div>
+
+          {type === "credit" && (
+            <div className="space-y-2 border-t pt-4 mt-2">
+              <Label>Credit Limit (Optional)</Label>
+              <Input 
+                type="number" 
+                step="0.01" 
+                value={creditLimit} 
+                onChange={(e) => setCreditLimit(e.target.value)} 
+                placeholder="e.g. 50000" 
+              />
+            </div>
+          )}
 
           {type === "investment" && (
             <div className="space-y-4 border-t pt-4 mt-2">

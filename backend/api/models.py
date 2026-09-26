@@ -27,6 +27,7 @@ class Account(Base):
     type = Column(String, nullable=False, default="bank")
     asset_class = Column(String, nullable=True)
     asset_subclass = Column(String, nullable=True)
+    credit_limit = Column(Float, nullable=True)
     user_id = Column(Integer, ForeignKey("users.id"))
     
     owner = relationship("User", back_populates="accounts")
