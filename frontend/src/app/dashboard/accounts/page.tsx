@@ -295,21 +295,25 @@ function AddAccountDialog({ onAdd, accounts }: { onAdd: () => void, accounts: an
               </SelectContent>
             </Select>
           </div>
-          <div className="space-y-2">
-            <Label>Starting Balance (Optional)</Label>
-            <Input 
-              type="number" 
-              step="0.01" 
-              value={initialBalance} 
-              onChange={(e) => setInitialBalance(e.target.value)} 
-              placeholder="e.g. 1500" 
-            />
-          </div>
-          
-          {initialBalance && (
-            <p className="text-xs text-muted-foreground mt-1 pb-2">
-              This will automatically log an 'Initial Balance' transaction today.
-            </p>
+          {type !== "credit" && (
+            <>
+              <div className="space-y-2">
+                <Label>Starting Balance (Optional)</Label>
+                <Input 
+                  type="number" 
+                  step="0.01" 
+                  value={initialBalance} 
+                  onChange={(e) => setInitialBalance(e.target.value)} 
+                  placeholder="e.g. 1500" 
+                />
+              </div>
+              
+              {initialBalance && (
+                <p className="text-xs text-muted-foreground mt-1 pb-2">
+                  This will automatically log an 'Initial Balance' transaction today.
+                </p>
+              )}
+            </>
           )}
 
           {type === "credit" && (
