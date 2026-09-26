@@ -55,7 +55,7 @@ export function TransferDialog({ onTransfer }: { onTransfer: () => void }) {
         to_account_id: parseInt(toAccountId),
         amount: parseFloat(amount),
         description,
-        date: new Date(date).toISOString()
+        date: date.length === 16 ? `${date}:00` : date
       });
       setOpen(false);
       onTransfer();

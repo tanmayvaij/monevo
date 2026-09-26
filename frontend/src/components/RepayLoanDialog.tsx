@@ -52,7 +52,7 @@ export function RepayLoanDialog({ borrowerAccount, onRepay }: { borrowerAccount:
         amount: parseFloat(amount),
         category: "Loan Repayment",
         description,
-        date: new Date(date).toISOString()
+        date: date.length === 16 ? `${date}:00` : date
       });
       setOpen(false);
       onRepay();
