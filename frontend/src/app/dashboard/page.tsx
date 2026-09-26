@@ -9,7 +9,7 @@ import { EditTransactionDialog } from "@/components/EditTransactionDialog";
 import { TransferDialog } from "@/components/TransferDialog";
 import { InitialBalanceModal } from "@/components/InitialBalanceModal";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { ArrowDownRight, ArrowUpRight, ArrowRight, DollarSign, Trash2, Wallet, BarChart2, LineChart as LineChartIcon, CheckSquare, Calendar, TrendingUp, Download } from "lucide-react";
+import { ArrowDownRight, ArrowUpRight, ArrowRight, DollarSign, Trash2, Wallet, BarChart2, LineChart as LineChartIcon, CheckSquare, Calendar, TrendingUp, Download, Landmark, CreditCard, Users } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { format, isSameDay } from "date-fns";
 import api from "@/lib/api";
@@ -310,29 +310,85 @@ export default function DashboardPage() {
       </div>
 
       {/* Accounts Row */}
-      <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4 mb-8">
+      {summary.accounts && summary.accounts.length > 0 && (
+        <div className="mb-8">
+          <Tabs defaultValue="liquid" className="w-full">
+            <div className="flex items-center justify-between mb-4">
+              <h2 className="text-lg font-semibold tracking-tight">Your Accounts</h2>
+              <TabsList>
+                <TabsTrigger value="liquid">Bank & Wallets</TabsTrigger>
+                {summary.accounts.some((a: any) => a.type === 'investment') && <TabsTrigger value="investment">Investments</TabsTrigger>}
+                {summary.accounts.some((a: any) => a.type === 'borrower') && <TabsTrigger value="borrower">Borrowers</TabsTrigger>}
+              </TabsList>
+            </div>
+            
+            <TabsContent value="liquid" className="mt-0">
+              <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
+                {summary.accounts.filter((a: any) => ['bank', 'cash', 'credit'].includes(a.type)).map((acc: any) => (
+                  <Card key={acc.id} className="bg-secondary/20 hover:border-primary/30 transition-colors">
+                    <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+                      <CardTitle className="text-sm font-medium truncate pr-2" title={acc.name}>
+                        {acc.name}
+                      </CardTitle>
+                      {acc.type === 'bank' && <Landmark className="h-4 w-4 text-emerald-500 shrink-0" />}
+                      {acc.type === 'cash' && <Wallet className="h-4 w-4 text-emerald-500 shrink-0" />}
+                      {acc.type === 'credit' && <CreditCard className="h-4 w-4 text-orange-500 shrink-0" />}
+                    </CardHeader>
+                    <CardContent>
+                      <div className="text-2xl font-bold">{formatCurrency(acc.balance)}</div>
+                      <p className="text-xs text-muted-foreground capitalize mt-1">
+                        {acc.type} Balance
+                      </p>
+                    </CardContent>
+                  </Card>
+                ))}
+              </div>
+            </TabsContent>
+            
+            <TabsContent value="investment" className="mt-0">
+              <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
+                {summary.accounts.filter((a: any) => a.type === 'investment').map((acc: any) => (
+                  <Card key={acc.id} className="bg-secondary/20 hover:border-blue-500/30 transition-colors">
+                    <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+                      <CardTitle className="text-sm font-medium truncate pr-2" title={acc.name}>
+                        {acc.name}
+                      </CardTitle>
+                      <TrendingUp className="h-4 w-4 text-blue-500 shrink-0" />
+                    </CardHeader>
+                    <CardContent>
+                      <div className="text-2xl font-bold text-blue-500">{formatCurrency(acc.balance)}</div>
+                      <p className="text-xs text-muted-foreground capitalize mt-1">
+                        {acc.asset_class || 'Investment'} Balance
+                      </p>
+                    </CardContent>
+                  </Card>
+                ))}
+              </div>
+            </TabsContent>
 
-        {summary.accounts && summary.accounts.length > 0 && (
-          <>
-            {summary.accounts.map((acc: any) => (
-              <Card key={acc.id || 'main'} className="bg-secondary/20">
-                <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                  <CardTitle className="text-sm font-medium">
-                    {acc.name}
-                  </CardTitle>
-                  <Wallet className="h-4 w-4 text-muted-foreground" />
-                </CardHeader>
-                <CardContent>
-                  <div className="text-2xl font-bold">{formatCurrency(acc.balance)}</div>
-                  <p className="text-xs text-muted-foreground capitalize">
-                    {acc.type} Balance
-                  </p>
-                </CardContent>
-              </Card>
-            ))}
-          </>
-        )}
-      </div>
+            <TabsContent value="borrower" className="mt-0">
+              <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
+                {summary.accounts.filter((a: any) => a.type === 'borrower').map((acc: any) => (
+                  <Card key={acc.id} className="bg-secondary/20 hover:border-orange-500/30 transition-colors">
+                    <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+                      <CardTitle className="text-sm font-medium truncate pr-2" title={acc.name}>
+                        {acc.name}
+                      </CardTitle>
+                      <Users className="h-4 w-4 text-orange-500 shrink-0" />
+                    </CardHeader>
+                    <CardContent>
+                      <div className="text-2xl font-bold text-orange-500">{formatCurrency(acc.balance)}</div>
+                      <p className="text-xs text-muted-foreground capitalize mt-1">
+                        Borrowed Amount
+                      </p>
+                    </CardContent>
+                  </Card>
+                ))}
+              </div>
+            </TabsContent>
+          </Tabs>
+        </div>
+      )}
 
 
       {/* Liquid Balance Trend (Moved up) */}
