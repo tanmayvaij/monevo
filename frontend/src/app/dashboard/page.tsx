@@ -190,7 +190,7 @@ export default function DashboardPage() {
               largestExpense = { amount: tx.amount, description: tx.description || 'Unnamed', category: tx.category };
             }
             categoryTxCountMap.set(tx.category, (categoryTxCountMap.get(tx.category) || 0) + 1);
-          } else if (tx.type === 'income') {
+          } else if (tx.type === 'income' || (tx.type === 'transfer' && tx.category === 'Loan Repayment')) {
             const current = categoryIncomeMap.get(tx.category) || 0;
             categoryIncomeMap.set(tx.category, current + tx.amount);
           }
