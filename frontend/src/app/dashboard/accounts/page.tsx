@@ -11,6 +11,7 @@ import api from "@/lib/api";
 import useSWR, { mutate } from "swr";
 import fetcher from "@/lib/fetcher";
 import { Wallet, Landmark, CreditCard, PlusCircle, TrendingUp, Pickaxe, Coins, Building2, Shield, Bitcoin, Edit, Trash2, Users } from "lucide-react";
+import { RepayLoanDialog } from "@/components/RepayLoanDialog";
 
 const ASSET_CLASSES: Record<string, string[]> = {
   "Equity": ["Stocks", "ETFs", "ESOPs"],
@@ -213,6 +214,16 @@ function AccountCard({ account, recurring, deleteAccount, accounts, formatCurren
             </div>
           );
         })()}
+
+        {account.type === 'borrower' && account.balance > 0 && (
+          <RepayLoanDialog 
+            borrowerAccount={account} 
+            onRepay={() => {
+              mutate('/accounts');
+              mutate('/finance/summary');
+            }} 
+          />
+        )}
       </CardContent>
     </Card>
   );

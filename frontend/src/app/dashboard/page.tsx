@@ -8,6 +8,7 @@ import { AddTransactionDialog } from "@/components/AddTransactionDialog";
 import { EditTransactionDialog } from "@/components/EditTransactionDialog";
 import { TransferDialog } from "@/components/TransferDialog";
 import { InitialBalanceModal } from "@/components/InitialBalanceModal";
+import { RepayLoanDialog } from "@/components/RepayLoanDialog";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { ArrowDownRight, ArrowUpRight, ArrowRight, DollarSign, Trash2, Wallet, BarChart2, LineChart as LineChartIcon, CheckSquare, Calendar, TrendingUp, Download, Landmark, CreditCard, Users } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -422,6 +423,15 @@ export default function DashboardPage() {
                       <p className="text-xs text-muted-foreground capitalize mt-1">
                         Borrowed Amount
                       </p>
+                      <div className="mt-2">
+                        <RepayLoanDialog 
+                          borrowerAccount={acc} 
+                          onRepay={() => {
+                            mutate('/finance/summary');
+                            mutate('/transactions');
+                          }} 
+                        />
+                      </div>
                     </CardContent>
                   </Card>
                 ))}
