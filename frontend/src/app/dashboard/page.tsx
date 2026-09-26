@@ -8,6 +8,7 @@ import { AddTransactionDialog } from "@/components/AddTransactionDialog";
 import { EditTransactionDialog } from "@/components/EditTransactionDialog";
 import { TransferDialog } from "@/components/TransferDialog";
 import { InitialBalanceModal } from "@/components/InitialBalanceModal";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { ArrowDownRight, ArrowUpRight, ArrowRight, DollarSign, Trash2, Wallet, BarChart2, LineChart as LineChartIcon, CheckSquare, Calendar, TrendingUp, Download, Landmark, CreditCard, Users } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { format, isSameDay } from "date-fns";
