@@ -52,6 +52,7 @@ class TransactionCreate(BaseModel):
     date: Optional[datetime] = None
     account_id: Optional[int] = None
     to_account_id: Optional[int] = None
+    split_group_id: Optional[str] = None
 
 class TransactionUpdate(BaseModel):
     amount: Optional[float] = None
@@ -61,6 +62,7 @@ class TransactionUpdate(BaseModel):
     date: Optional[datetime] = None
     account_id: Optional[int] = None
     to_account_id: Optional[int] = None
+    split_group_id: Optional[str] = None
 
 class TransactionResponse(TransactionCreate):
     id: int
@@ -81,6 +83,7 @@ class TransferCreate(BaseModel):
     description: Optional[str] = None
     category: Optional[str] = None
     date: Optional[datetime] = None
+    split_group_id: Optional[str] = None
 
 class RecurringTransactionCreate(BaseModel):
     amount: float

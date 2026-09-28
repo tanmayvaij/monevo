@@ -45,6 +45,7 @@ class Transaction(Base):
     user_id = Column(Integer, ForeignKey("users.id"))
     account_id = Column(Integer, ForeignKey("accounts.id"), nullable=True)
     to_account_id = Column(Integer, ForeignKey("accounts.id"), nullable=True)
+    split_group_id = Column(String, nullable=True)
 
     owner = relationship("User", back_populates="transactions")
     account = relationship("Account", foreign_keys=[account_id], back_populates="transactions")

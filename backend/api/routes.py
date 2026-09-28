@@ -183,7 +183,13 @@ def delete_transaction(transaction_id: int, db: Session = Depends(database.get_d
     transaction = db.query(models.Transaction).filter(models.Transaction.id == transaction_id, models.Transaction.user_id == current_user.id).first()
     if not transaction:
         raise HTTPException(status_code=404, detail="Transaction not found")
-    db.delete(transaction)
+    if transaction.split_group_id:
+        db.query(models.Transaction).filter(
+            models.Transaction.split_group_id == transaction.split_group_id,
+            models.Transaction.user_id == current_user.id
+        ).delete()
+    else:
+        db.delete(transaction)
     db.commit()
     return {"message": "Transaction deleted successfully"}
 
@@ -205,7 +211,8 @@ def create_transfer(transfer: schemas.TransferCreate, db: Session = Depends(data
         date=date_to_use,
         user_id=current_user.id,
         account_id=from_acc.id,
-        to_account_id=to_acc.id
+        to_account_id=to_acc.id,
+        split_group_id=transfer.split_group_id
     )
     
     db.add(tx)
