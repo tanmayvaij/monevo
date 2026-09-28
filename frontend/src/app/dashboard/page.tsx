@@ -271,7 +271,7 @@ export default function DashboardPage() {
         </div>
       </div>
       
-      <div className="grid gap-4 md:grid-cols-4">
+      <div className="grid gap-4 md:grid-cols-3 lg:grid-cols-5">
         <Card>
           <CardHeader className="flex flex-row items-center justify-between pb-2">
             <CardTitle className="text-sm font-medium text-muted-foreground">Net Worth</CardTitle>
@@ -301,22 +301,20 @@ export default function DashboardPage() {
         </Card>
         <Card>
           <CardHeader className="flex flex-row items-center justify-between pb-2">
-            <CardTitle className="text-sm font-medium text-muted-foreground">Friends (Settlements)</CardTitle>
-            <ArrowDownRight className="w-4 h-4 text-orange-500" />
+            <CardTitle className="text-sm font-medium text-muted-foreground">Owed to you</CardTitle>
+            <ArrowUpRight className="w-4 h-4 text-emerald-500" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold text-orange-500">{formatCurrency(summary.total_lent)}</div>
-            <div className="flex gap-4 mt-2 text-xs">
-              <div className="flex flex-col">
-                <span className="text-muted-foreground">Owed to you</span>
-                <span className="font-semibold text-emerald-600">{formatCurrency(summary.total_owed_to_me)}</span>
-              </div>
-              <div className="w-[1px] bg-border"></div>
-              <div className="flex flex-col">
-                <span className="text-muted-foreground">You owe</span>
-                <span className="font-semibold text-red-500">{formatCurrency(summary.total_i_owe)}</span>
-              </div>
-            </div>
+            <div className="text-2xl font-bold text-emerald-500">{formatCurrency(summary.total_owed_to_me)}</div>
+          </CardContent>
+        </Card>
+        <Card>
+          <CardHeader className="flex flex-row items-center justify-between pb-2">
+            <CardTitle className="text-sm font-medium text-muted-foreground">You owe</CardTitle>
+            <ArrowDownRight className="w-4 h-4 text-red-500" />
+          </CardHeader>
+          <CardContent>
+            <div className="text-2xl font-bold text-red-500">{formatCurrency(summary.total_i_owe)}</div>
           </CardContent>
         </Card>
       </div>
