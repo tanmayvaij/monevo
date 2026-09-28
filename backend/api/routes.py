@@ -241,7 +241,7 @@ def get_finance_summary(db: Session = Depends(database.get_db), current_user: mo
     total_expense = sum(t.amount for t in transactions if t.type == 'expense')
     
     accounts = db.query(models.Account).filter(models.Account.user_id == current_user.id).all()
-    liquid_acc_ids = {a.id for a in accounts if a.type in ['bank', 'cash', 'credit']}
+    liquid_acc_ids = {a.id for a in accounts if a.type in ['bank', 'cash']}
     
     # Calculate Balance History
     balance_history_map = {}
