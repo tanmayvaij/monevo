@@ -309,7 +309,8 @@ def get_finance_summary(db: Session = Depends(database.get_db), current_user: mo
             "balance": acc_inflows - acc_outflows
         })
         
-    liquid_balance = sum(acc['balance'] for acc in account_balances if acc['type'] in ['bank', 'cash', 'credit'])
+    liquid_balance = sum(acc['balance'] for acc in account_balances if acc['type'] in ['bank', 'cash'])
+    credit_debt = sum(acc['balance'] for acc in account_balances if acc['type'] == 'credit')
     
     invested_accounts_balance = sum(acc['balance'] for acc in account_balances if acc['type'] == 'investment')
     legacy_invested = sum(t.amount for t in transactions if t.type in ['investment', 'initial_investment'] and t.to_account_id is None) - sum(t.amount for t in transactions if t.type == 'investment_withdrawn')
@@ -319,7 +320,7 @@ def get_finance_summary(db: Session = Depends(database.get_db), current_user: mo
     active_lent = sum(acc['balance'] for acc in account_balances if acc['type'] == 'borrower')
     total_lent = legacy_total_lent + active_lent
     
-    net_worth = liquid_balance + total_invested + total_lent
+    net_worth = liquid_balance + total_invested + total_lent + credit_debt
     
     monthly_data = {}
     daily_data = {}
