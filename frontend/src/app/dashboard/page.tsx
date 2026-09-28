@@ -190,7 +190,7 @@ export default function DashboardPage() {
               largestExpense = { amount: tx.amount, description: tx.description || 'Unnamed', category: tx.category };
             }
             categoryTxCountMap.set(tx.category, (categoryTxCountMap.get(tx.category) || 0) + 1);
-          } else if (tx.type === 'income' || (tx.type === 'transfer' && tx.category === 'Settlement (Received)')) {
+          } else if (tx.type === 'income' || (tx.type === 'transfer' && tx.category === 'Split Clear')) {
             const current = categoryIncomeMap.get(tx.category) || 0;
             categoryIncomeMap.set(tx.category, current + tx.amount);
           }
@@ -854,7 +854,7 @@ export default function DashboardPage() {
                       </TableCell>
                       <TableCell>{tx.category}</TableCell>
                       <TableCell className="capitalize text-muted-foreground">
-                        {tx.category === 'Balance Adjustment' ? 'Adjustment' : tx.category.includes('Settlement') ? 'Settlement' : tx.type.replace('_', ' ')}
+                        {tx.category === 'Balance Adjustment' ? 'Adjustment' : tx.category.includes('Split') ? 'Split' : tx.type.replace('_', ' ')}
                       </TableCell>
                       <TableCell className="text-muted-foreground">{tx.description || "-"}</TableCell>
                       <TableCell className={`text-right font-medium ${displayStyle.color}`}>

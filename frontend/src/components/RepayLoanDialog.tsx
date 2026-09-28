@@ -54,14 +54,14 @@ export function RepayLoanDialog({ borrowerAccount, onRepay }: { borrowerAccount:
         from_account_id: borrowerAccount.id,
         to_account_id: parseInt(bankAccountId),
         amount: numAmount,
-        category: "Settlement (Received)",
+        category: "Split Clear",
         description,
         date: date.length === 16 ? `${date}:00` : date
       } : {
         from_account_id: parseInt(bankAccountId),
         to_account_id: borrowerAccount.id,
         amount: numAmount,
-        category: "Settlement (Paid)",
+        category: "Split Shared",
         description,
         date: date.length === 16 ? `${date}:00` : date
       };

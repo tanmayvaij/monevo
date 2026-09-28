@@ -122,7 +122,7 @@ export function EditTransactionDialog({ transaction, onUpdate }: EditTransaction
             from_account_id: accountId ? parseInt(accountId) : null,
             to_account_id: parseInt(split.id),
             amount: split.amount,
-            category: "Settlement (Paid)",
+            category: "Split Shared",
             description: description ? `${description} (${borrowerName}'s Share)` : `Split Expense (${borrowerName}'s Share)`,
             date: date,
           });
@@ -174,9 +174,9 @@ export function EditTransactionDialog({ transaction, onUpdate }: EditTransaction
                 <SelectItem value="income">Income</SelectItem>
                 <SelectItem value="investment">Investment</SelectItem>
                 <SelectItem value="initial_investment">Initial Investment</SelectItem>
-                <SelectItem value="loan_given">Settlement (Paid)</SelectItem>
+                <SelectItem value="loan_given">Split Shared</SelectItem>
                 <SelectItem value="initial_loan_given">Initial Loan Balance</SelectItem>
-                <SelectItem value="loan_repaid">Settlement (Received)</SelectItem>
+                <SelectItem value="loan_repaid">Split Clear</SelectItem>
                 <SelectItem value="initial_balance">Initial Bank Balance</SelectItem>
               </SelectContent>
             </Select>
