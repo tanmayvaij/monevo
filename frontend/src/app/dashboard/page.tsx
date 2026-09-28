@@ -9,6 +9,7 @@ import { EditTransactionDialog } from "@/components/EditTransactionDialog";
 import { TransferDialog } from "@/components/TransferDialog";
 import { InitialBalanceModal } from "@/components/InitialBalanceModal";
 import { RepayLoanDialog } from "@/components/RepayLoanDialog";
+import { ConfirmDeleteDialog } from "@/components/ConfirmDeleteDialog";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { ArrowDownRight, ArrowUpRight, ArrowRight, DollarSign, Trash2, Wallet, BarChart2, LineChart as LineChartIcon, CheckSquare, Calendar, TrendingUp, Download, Landmark, CreditCard, Users } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -28,6 +29,7 @@ export default function DashboardPage() {
   const [selectedAccount, setSelectedAccount] = useState<string>("");
   const [selectedMonth, setSelectedMonth] = useState<string>(`${new Date().getFullYear()}-${String(new Date().getMonth() + 1).padStart(2, '0')}`);
   const [activeTab, setActiveTab] = useState("expense");
+  const [deleteConfirmId, setDeleteConfirmId] = useState<number | null>(null);
 
   const availableMonths = useMemo<string[]>(() => {
     const current = `${new Date().getFullYear()}-${String(new Date().getMonth() + 1).padStart(2, '0')}`;
@@ -63,12 +65,10 @@ export default function DashboardPage() {
 
   const loading = loadingSummary || loadingTx || loadingUser || loadingAccounts || loadingRecurring;
 
-  const handleDelete = async (id: number) => {
-    if (!window.confirm("Are you sure you want to delete this transaction? If it's part of a group split, all related splits will also be permanently deleted.")) {
-      return;
-    }
+  const handleDeleteConfirm = async () => {
+    if (deleteConfirmId === null) return;
     try {
-      await api.delete(`/transactions/${id}`);
+      await api.delete(`/transactions/${deleteConfirmId}`);
       mutate('/transactions');
       mutate('/finance/summary');
       mutate('/accounts');
@@ -874,7 +874,7 @@ export default function DashboardPage() {
                           mutate('/finance/summary');
                           mutate('/accounts');
                         }} />
-                        <Button variant="ghost" size="icon" onClick={() => handleDelete(tx.id)} className="h-8 w-8 text-muted-foreground hover:text-destructive">
+                        <Button variant="ghost" size="icon" onClick={() => setDeleteConfirmId(tx.id)} className="h-8 w-8 text-muted-foreground hover:text-destructive">
                           <Trash2 className="h-4 w-4" />
                         </Button>
                       </TableCell>
@@ -886,6 +886,12 @@ export default function DashboardPage() {
           )}
         </CardContent>
       </Card>
+
+      <ConfirmDeleteDialog 
+        isOpen={deleteConfirmId !== null} 
+        onOpenChange={(open) => !open && setDeleteConfirmId(null)}
+        onConfirm={handleDeleteConfirm}
+      />
     </div>
   );
 }
