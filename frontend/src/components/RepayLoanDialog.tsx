@@ -16,7 +16,7 @@ export function RepayLoanDialog({ borrowerAccount, onRepay }: { borrowerAccount:
   const displayBalance = Math.abs(borrowerAccount.balance);
   
   const [amount, setAmount] = useState(displayBalance ? displayBalance.toString() : "");
-  const [description, setDescription] = useState(isOwedToUs ? `Settlement from ${borrowerAccount.name}` : `Settlement to ${borrowerAccount.name}`);
+  const [description, setDescription] = useState(isOwedToUs ? `Split clear by ${borrowerAccount.name}` : `Split clear to ${borrowerAccount.name}`);
   const [date, setDate] = useState("");
   const [bankAccountId, setBankAccountId] = useState("");
   const [accounts, setAccounts] = useState<any[]>([]);
@@ -25,7 +25,7 @@ export function RepayLoanDialog({ borrowerAccount, onRepay }: { borrowerAccount:
   useEffect(() => {
     if (open) {
       setAmount(displayBalance ? displayBalance.toString() : "");
-      setDescription(isOwedToUs ? `Settlement from ${borrowerAccount.name}` : `Settlement to ${borrowerAccount.name}`);
+      setDescription(isOwedToUs ? `Split clear by ${borrowerAccount.name}` : `Split clear to ${borrowerAccount.name}`);
       setDate(format(new Date(), "yyyy-MM-dd'T'HH:mm"));
       const fetchAccounts = async () => {
         try {
