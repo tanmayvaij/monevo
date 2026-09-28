@@ -64,6 +64,9 @@ export default function DashboardPage() {
   const loading = loadingSummary || loadingTx || loadingUser || loadingAccounts || loadingRecurring;
 
   const handleDelete = async (id: number) => {
+    if (!window.confirm("Are you sure you want to delete this transaction? If it's part of a group split, all related splits will also be permanently deleted.")) {
+      return;
+    }
     try {
       await api.delete(`/transactions/${id}`);
       mutate('/transactions');
