@@ -33,7 +33,9 @@ export function AddTransactionDialog({ onAdd }: { onAdd: () => void }) {
   const [error, setError] = useState<string | null>(null);
   
   const [splitWithBorrower, setSplitWithBorrower] = useState(false);
-  const [splits, setSplits] = useState([{ borrowerId: "", amount: "" }]);
+  const [splitMode, setSplitMode] = useState<"equal" | "custom">("equal");
+  const [selectedBorrowers, setSelectedBorrowers] = useState<string[]>([]);
+  const [customSplits, setCustomSplits] = useState<Record<string, string>>({});
 
   useEffect(() => {
     const fetchAccounts = async () => {
@@ -68,10 +70,23 @@ export function AddTransactionDialog({ onAdd }: { onAdd: () => void }) {
     try {
       const totalAmount = parseFloat(amount);
       
-      const validSplits = splits.filter(s => s.borrowerId && s.amount);
-      if (type === 'expense' && splitWithBorrower && validSplits.length > 0) {
+      if (type === 'expense' && splitWithBorrower && selectedBorrowers.length > 0) {
         let totalBorrowerShare = 0;
-        validSplits.forEach(s => totalBorrowerShare += parseFloat(s.amount));
+        const shares: { id: string, amount: number }[] = [];
+        
+        if (splitMode === 'equal') {
+          const perPerson = Math.floor((totalAmount / (selectedBorrowers.length + 1)) * 100) / 100;
+          selectedBorrowers.forEach(id => {
+            shares.push({ id, amount: perPerson });
+            totalBorrowerShare += perPerson;
+          });
+        } else {
+          selectedBorrowers.forEach(id => {
+            const share = parseFloat(customSplits[id] || "0");
+            shares.push({ id, amount: share });
+            totalBorrowerShare += share;
+          });
+        }
         
         const myShare = totalAmount - totalBorrowerShare;
         
@@ -88,12 +103,13 @@ export function AddTransactionDialog({ onAdd }: { onAdd: () => void }) {
           });
         }
         
-        for (const split of validSplits) {
-          const borrowerName = accounts.find(a => a.id.toString() === split.borrowerId)?.name || "Borrower";
+        for (const split of shares) {
+          if (split.amount <= 0) continue;
+          const borrowerName = accounts.find(a => a.id.toString() === split.id)?.name || "Borrower";
           await api.post("/transfers", {
             from_account_id: accountId ? parseInt(accountId) : null,
-            to_account_id: parseInt(split.borrowerId),
-            amount: parseFloat(split.amount),
+            to_account_id: parseInt(split.id),
+            amount: split.amount,
             category: "Loan Given",
             description: description ? `${description} (${borrowerName}'s Share)` : `Split Expense (${borrowerName}'s Share)`,
             date: date,
@@ -117,7 +133,8 @@ export function AddTransactionDialog({ onAdd }: { onAdd: () => void }) {
       setCategory("");
       setDescription("");
       setSplitWithBorrower(false);
-      setSplits([{ borrowerId: "", amount: "" }]);
+      setSelectedBorrowers([]);
+      setCustomSplits({});
     } catch (err: any) {
       console.error(err);
       setError(err.response?.data?.detail || err.message || "Failed to add transaction. Please try again.");
@@ -236,76 +253,93 @@ export function AddTransactionDialog({ onAdd }: { onAdd: () => void }) {
               
               {splitWithBorrower && (
                 <div className="space-y-4 pl-6 border-l-2 border-orange-200 mt-2">
-                  {splits.map((split, index) => (
-                    <div key={index} className="flex gap-2 items-end">
-                      <div className="space-y-2 flex-1">
-                        {index === 0 && <Label>Select Borrower</Label>}
-                        <Select 
-                          value={split.borrowerId} 
-                          onValueChange={(val) => {
-                            const newSplits = [...splits];
-                            newSplits[index].borrowerId = val;
-                            setSplits(newSplits);
-                          }}
-                        >
-                          <SelectTrigger>
-                            <SelectValue placeholder="Who are you splitting with?">
-                              {accounts.find(a => a.id.toString() === split.borrowerId)?.name}
-                            </SelectValue>
-                          </SelectTrigger>
-                          <SelectContent>
-                            {accounts
-                              .filter(acc => acc.type === 'borrower')
-                              .map(acc => (
-                                <SelectItem key={acc.id} value={acc.id.toString()}>{acc.name}</SelectItem>
-                            ))}
-                          </SelectContent>
-                        </Select>
-                      </div>
-                      <div className="space-y-2 w-32">
-                        {index === 0 && <Label>Share (₹)</Label>}
-                        <Input 
-                          type="number" 
-                          step="0.01" 
-                          placeholder="e.g. 500"
-                          value={split.amount} 
-                          onChange={(e) => {
-                            const newSplits = [...splits];
-                            newSplits[index].amount = e.target.value;
-                            setSplits(newSplits);
-                          }} 
-                        />
-                      </div>
-                      {splits.length > 1 && (
-                        <Button 
-                          type="button" 
-                          variant="ghost" 
-                          size="icon" 
-                          className="h-10 w-10 text-muted-foreground hover:text-destructive shrink-0"
-                          onClick={() => {
-                            const newSplits = splits.filter((_, i) => i !== index);
-                            setSplits(newSplits);
-                          }}
-                        >
-                          ×
-                        </Button>
-                      )}
-                    </div>
-                  ))}
-                  <div className="flex justify-between items-center pt-2">
+                  <div className="flex gap-2 mb-4">
                     <Button 
                       type="button" 
-                      variant="outline" 
-                      size="sm" 
-                      className="text-xs h-7"
-                      onClick={() => setSplits([...splits, { borrowerId: "", amount: "" }])}
+                      variant={splitMode === 'equal' ? 'default' : 'outline'} 
+                      size="sm"
+                      onClick={() => setSplitMode('equal')}
+                      className="flex-1"
                     >
-                      + Add another person
+                      Split Equally
                     </Button>
-                    <p className="text-xs font-medium text-orange-600 bg-orange-100 px-2 py-1 rounded">
-                      Your share: ₹{(parseFloat(amount || "0") - splits.reduce((acc, curr) => acc + parseFloat(curr.amount || "0"), 0)).toFixed(2)}
-                    </p>
+                    <Button 
+                      type="button" 
+                      variant={splitMode === 'custom' ? 'default' : 'outline'} 
+                      size="sm"
+                      onClick={() => setSplitMode('custom')}
+                      className="flex-1"
+                    >
+                      Custom Amounts
+                    </Button>
                   </div>
+
+                  <div className="space-y-2">
+                    <Label>Who is splitting this with you?</Label>
+                    <div className="space-y-2 max-h-[150px] overflow-y-auto pr-2">
+                      {accounts.filter(a => a.type === 'borrower').map(acc => {
+                        const isSelected = selectedBorrowers.includes(acc.id.toString());
+                        let displayShare = "0.00";
+                        if (isSelected) {
+                          if (splitMode === 'equal') {
+                            displayShare = (parseFloat(amount || "0") / (selectedBorrowers.length + 1)).toFixed(2);
+                          } else {
+                            displayShare = customSplits[acc.id.toString()] || "0";
+                          }
+                        }
+
+                        return (
+                          <div key={acc.id} className="flex items-center justify-between p-2 rounded border bg-background">
+                            <div className="flex items-center space-x-2 flex-1">
+                              <input
+                                type="checkbox"
+                                checked={isSelected}
+                                onChange={(e) => {
+                                  if (e.target.checked) {
+                                    setSelectedBorrowers([...selectedBorrowers, acc.id.toString()]);
+                                  } else {
+                                    setSelectedBorrowers(selectedBorrowers.filter(id => id !== acc.id.toString()));
+                                  }
+                                }}
+                                className="rounded border-gray-300 text-orange-600 focus:ring-orange-500 w-4 h-4"
+                              />
+                              <span className="font-medium text-sm">{acc.name}</span>
+                            </div>
+                            
+                            {isSelected && splitMode === 'custom' && (
+                              <Input
+                                type="number"
+                                step="0.01"
+                                className="w-24 h-8 text-right"
+                                placeholder="₹0"
+                                value={customSplits[acc.id.toString()] || ""}
+                                onChange={(e) => setCustomSplits({ ...customSplits, [acc.id.toString()]: e.target.value })}
+                              />
+                            )}
+                            {isSelected && splitMode === 'equal' && (
+                              <span className="text-sm font-medium text-muted-foreground">₹{displayShare}</span>
+                            )}
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </div>
+
+                  {selectedBorrowers.length > 0 && (
+                    <div className="flex justify-between items-center pt-2 border-t">
+                      <span className="text-sm font-medium text-muted-foreground">Your share:</span>
+                      <p className="text-sm font-medium text-orange-600 bg-orange-100 px-2 py-1 rounded">
+                        ₹{(() => {
+                          const t = parseFloat(amount || "0");
+                          if (splitMode === 'equal') {
+                            return (t - (Math.floor((t / (selectedBorrowers.length + 1)) * 100) / 100) * selectedBorrowers.length).toFixed(2);
+                          }
+                          const customTotal = selectedBorrowers.reduce((acc, id) => acc + parseFloat(customSplits[id] || "0"), 0);
+                          return (t - customTotal).toFixed(2);
+                        })()}
+                      </p>
+                    </div>
+                  )}
                 </div>
               )}
             </div>
