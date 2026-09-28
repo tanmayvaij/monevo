@@ -110,7 +110,7 @@ export function AddTransactionDialog({ onAdd }: { onAdd: () => void }) {
             from_account_id: accountId ? parseInt(accountId) : null,
             to_account_id: parseInt(split.id),
             amount: split.amount,
-            category: "Loan Given",
+            category: "Settlement (Paid)",
             description: description ? `${description} (${borrowerName}'s Share)` : `Split Expense (${borrowerName}'s Share)`,
             date: date,
           });
@@ -165,9 +165,9 @@ export function AddTransactionDialog({ onAdd }: { onAdd: () => void }) {
                 <SelectItem value="income">Income</SelectItem>
                 <SelectItem value="investment">Investment</SelectItem>
                 <SelectItem value="initial_investment">Initial Investment</SelectItem>
-                <SelectItem value="loan_given">Loan Given (Udhari)</SelectItem>
+                <SelectItem value="loan_given">Settlement (Paid)</SelectItem>
                 <SelectItem value="initial_loan_given">Initial Loan Balance</SelectItem>
-                <SelectItem value="loan_repaid">Loan Repaid</SelectItem>
+                <SelectItem value="loan_repaid">Settlement (Received)</SelectItem>
               </SelectContent>
             </Select>
           </div>

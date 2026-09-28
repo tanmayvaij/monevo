@@ -237,7 +237,7 @@ def delete_recurring_transaction(recurring_id: int, db: Session = Depends(databa
 def get_finance_summary(db: Session = Depends(database.get_db), current_user: models.User = Depends(get_current_user)):
     transactions = db.query(models.Transaction).filter(models.Transaction.user_id == current_user.id).all()
     
-    total_income = sum(t.amount for t in transactions if t.type == 'income' or (t.type == 'transfer' and t.category == 'Loan Repayment'))
+    total_income = sum(t.amount for t in transactions if t.type == 'income' or (t.type == 'transfer' and t.category == 'Settlement (Received)'))
     total_expense = sum(t.amount for t in transactions if t.type == 'expense')
     
     accounts = db.query(models.Account).filter(models.Account.user_id == current_user.id).all()
@@ -343,7 +343,7 @@ def get_finance_summary(db: Session = Depends(database.get_db), current_user: mo
         if day not in daily_data:
             daily_data[day] = {"day": day, "income": 0, "expense": 0, "investment": 0}
             
-        if t.type == 'income' or (t.type == 'transfer' and t.category == 'Loan Repayment'):
+        if t.type == 'income' or (t.type == 'transfer' and t.category == 'Settlement (Received)'):
             monthly_data[month]["income"] += t.amount
             daily_data[day]["income"] += t.amount
         elif t.type == 'expense':
