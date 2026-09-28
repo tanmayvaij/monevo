@@ -12,17 +12,20 @@ import { format } from "date-fns";
 
 export function RepayLoanDialog({ borrowerAccount, onRepay }: { borrowerAccount: any, onRepay: () => void }) {
   const [open, setOpen] = useState(false);
-  const [amount, setAmount] = useState(borrowerAccount.balance ? borrowerAccount.balance.toString() : "");
-  const [description, setDescription] = useState(`Repayment from ${borrowerAccount.name}`);
+  const isOwedToUs = borrowerAccount.balance > 0;
+  const displayBalance = Math.abs(borrowerAccount.balance);
+  
+  const [amount, setAmount] = useState(displayBalance ? displayBalance.toString() : "");
+  const [description, setDescription] = useState(isOwedToUs ? `Settlement from ${borrowerAccount.name}` : `Settlement to ${borrowerAccount.name}`);
   const [date, setDate] = useState("");
-  const [toAccountId, setToAccountId] = useState("");
+  const [bankAccountId, setBankAccountId] = useState("");
   const [accounts, setAccounts] = useState<any[]>([]);
   const [loading, setLoading] = useState(false);
 
   useEffect(() => {
     if (open) {
-      setAmount(borrowerAccount.balance ? borrowerAccount.balance.toString() : "");
-      setDescription(`Repayment from ${borrowerAccount.name}`);
+      setAmount(displayBalance ? displayBalance.toString() : "");
+      setDescription(isOwedToUs ? `Settlement from ${borrowerAccount.name}` : `Settlement to ${borrowerAccount.name}`);
       setDate(format(new Date(), "yyyy-MM-dd'T'HH:mm"));
       const fetchAccounts = async () => {
         try {
@@ -30,7 +33,7 @@ export function RepayLoanDialog({ borrowerAccount, onRepay }: { borrowerAccount:
           const bankAccounts = res.data.filter((a: any) => ['bank', 'cash'].includes(a.type));
           setAccounts(bankAccounts);
           if (bankAccounts.length > 0) {
-            setToAccountId(bankAccounts[0].id.toString());
+            setBankAccountId(bankAccounts[0].id.toString());
           }
         } catch (err) {
           console.error(err);
@@ -38,22 +41,32 @@ export function RepayLoanDialog({ borrowerAccount, onRepay }: { borrowerAccount:
       };
       fetchAccounts();
     }
-  }, [open, borrowerAccount]);
+  }, [open, borrowerAccount, isOwedToUs, displayBalance]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!toAccountId) return;
+    if (!bankAccountId) return;
     
     setLoading(true);
     try {
-      await api.post("/transfers", {
+      const numAmount = parseFloat(amount);
+      const payload = isOwedToUs ? {
         from_account_id: borrowerAccount.id,
-        to_account_id: parseInt(toAccountId),
-        amount: parseFloat(amount),
-        category: "Loan Repayment",
+        to_account_id: parseInt(bankAccountId),
+        amount: numAmount,
+        category: "Loan Repaid",
         description,
         date: date.length === 16 ? `${date}:00` : date
-      });
+      } : {
+        from_account_id: parseInt(bankAccountId),
+        to_account_id: borrowerAccount.id,
+        amount: numAmount,
+        category: "Loan Given",
+        description,
+        date: date.length === 16 ? `${date}:00` : date
+      };
+      
+      await api.post("/transfers", payload);
       setOpen(false);
       onRepay();
     } catch (err) {
@@ -65,31 +78,31 @@ export function RepayLoanDialog({ borrowerAccount, onRepay }: { borrowerAccount:
 
   return (
     <Dialog open={open} onOpenChange={setOpen}>
-      <DialogTrigger render={
+      <DialogTrigger asChild>
         <Button variant="outline" size="sm" className="gap-1 mt-3 w-full border-orange-500/30 text-orange-500 hover:bg-orange-500/10">
-          <CheckCircle2 className="w-4 h-4" /> Log Repayment
+          <CheckCircle2 className="w-4 h-4" /> Settle Up
         </Button>
-      } />
+      </DialogTrigger>
       <DialogContent className="sm:max-w-[425px]">
         <DialogHeader>
-          <DialogTitle>Log Repayment</DialogTitle>
+          <DialogTitle>Settle Up</DialogTitle>
           <DialogDescription>
-            Record money received back from {borrowerAccount.name}.
+            {isOwedToUs ? `Record money received from ${borrowerAccount.name}.` : `Record money paid to ${borrowerAccount.name}.`}
           </DialogDescription>
         </DialogHeader>
         
         {accounts.length === 0 ? (
           <div className="py-4 text-center text-muted-foreground text-sm">
-            You need a bank or cash account to receive a repayment.
+            You need a bank or cash account to process a settlement.
           </div>
         ) : (
           <form onSubmit={handleSubmit} className="space-y-4 pt-4">
             <div className="space-y-2">
-              <Label>Received Into Account</Label>
-              <Select value={toAccountId} onValueChange={(val) => { if (val) setToAccountId(val); }}>
+              <Label>{isOwedToUs ? "Received Into Account" : "Paid From Account"}</Label>
+              <Select value={bankAccountId} onValueChange={(val) => { if (val) setBankAccountId(val); }}>
                 <SelectTrigger>
                   <SelectValue placeholder="Select account">
-                    {accounts.find(a => a.id.toString() === toAccountId)?.name}
+                    {accounts.find(a => a.id.toString() === bankAccountId)?.name}
                   </SelectValue>
                 </SelectTrigger>
                 <SelectContent>
@@ -101,18 +114,18 @@ export function RepayLoanDialog({ borrowerAccount, onRepay }: { borrowerAccount:
             </div>
 
             <div className="space-y-2">
-              <Label>Amount Received</Label>
+              <Label>Amount</Label>
               <Input 
                 type="number" 
                 step="0.01" 
                 min="0.01" 
-                max={borrowerAccount.balance > 0 ? borrowerAccount.balance : undefined}
+                max={displayBalance > 0 ? displayBalance : undefined}
                 value={amount} 
                 onChange={(e) => setAmount(e.target.value)} 
                 required 
               />
               <p className="text-xs text-muted-foreground">
-                Outstanding balance is {borrowerAccount.balance}
+                {isOwedToUs ? `${borrowerAccount.name} owes you ₹${displayBalance}` : `You owe ${borrowerAccount.name} ₹${displayBalance}`}
               </p>
             </div>
             
@@ -131,8 +144,8 @@ export function RepayLoanDialog({ borrowerAccount, onRepay }: { borrowerAccount:
               />
             </div>
             
-            <Button type="submit" className="w-full bg-orange-600 hover:bg-orange-700 text-white" disabled={loading || !toAccountId}>
-              {loading ? "Processing..." : "Confirm Repayment"}
+            <Button type="submit" className="w-full bg-orange-600 hover:bg-orange-700 text-white" disabled={loading || !bankAccountId}>
+              {loading ? "Processing..." : "Confirm Settlement"}
             </Button>
           </form>
         )}

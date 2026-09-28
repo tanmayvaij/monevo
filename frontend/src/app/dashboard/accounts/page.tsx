@@ -127,7 +127,7 @@ export default function AccountsPage() {
             {accounts.some((a: any) => a.type === 'borrower') && (
               <div>
                 <h2 className="text-lg font-semibold tracking-tight mb-4 flex items-center gap-2">
-                  <Users className="h-5 w-5 text-orange-500" /> Borrowers
+                  <Users className="h-5 w-5 text-orange-500" /> Friends
                 </h2>
                 <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
                   {accounts.filter((a: any) => a.type === 'borrower').map((account: any) => (
@@ -215,7 +215,7 @@ function AccountCard({ account, recurring, deleteAccount, accounts, formatCurren
           );
         })()}
 
-        {account.type === 'borrower' && account.balance > 0 && (
+        {account.type === 'borrower' && account.balance !== 0 && (
           <RepayLoanDialog 
             borrowerAccount={account} 
             onRepay={() => {
@@ -314,7 +314,7 @@ function AddAccountDialog({ onAdd, accounts }: { onAdd: () => void, accounts: an
                 <SelectItem value="bank">Bank Account</SelectItem>
                 <SelectItem value="cash">Cash Wallet</SelectItem>
                 <SelectItem value="credit">Credit Card</SelectItem>
-                <SelectItem value="borrower">Borrower (Money Lent)</SelectItem>
+                <SelectItem value="borrower">Friend / Contact</SelectItem>
                 <SelectItem value="investment">Investment / Brokerage</SelectItem>
               </SelectContent>
             </Select>
@@ -502,7 +502,7 @@ function EditAccountDialog({ account, onEdit, accounts }: { account: any, onEdit
                 <SelectItem value="bank">Bank Account</SelectItem>
                 <SelectItem value="cash">Cash Wallet</SelectItem>
                 <SelectItem value="credit">Credit Card</SelectItem>
-                <SelectItem value="borrower">Borrower (Money Lent)</SelectItem>
+                <SelectItem value="borrower">Friend / Contact</SelectItem>
                 <SelectItem value="investment">Investment / Brokerage</SelectItem>
               </SelectContent>
             </Select>

@@ -247,7 +247,7 @@ export function AddTransactionDialog({ onAdd }: { onAdd: () => void }) {
                   className="rounded border-gray-300 w-4 h-4 text-orange-600 focus:ring-orange-500"
                 />
                 <Label htmlFor="split" className="cursor-pointer font-medium text-orange-600">
-                  Split bill with a borrower?
+                  Split bill with a friend?
                 </Label>
               </div>
               

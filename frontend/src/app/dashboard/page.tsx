@@ -301,7 +301,7 @@ export default function DashboardPage() {
         </Card>
         <Card>
           <CardHeader className="flex flex-row items-center justify-between pb-2">
-            <CardTitle className="text-sm font-medium text-muted-foreground">Money Lent (Udhari)</CardTitle>
+            <CardTitle className="text-sm font-medium text-muted-foreground">Friends (Settlements)</CardTitle>
             <ArrowDownRight className="w-4 h-4 text-orange-500" />
           </CardHeader>
           <CardContent>
@@ -407,7 +407,7 @@ export default function DashboardPage() {
           {summary.accounts.some((a: any) => a.type === 'borrower') && (
             <div>
               <h2 className="text-lg font-semibold tracking-tight mb-3 flex items-center gap-2">
-                <Users className="h-5 w-5 text-orange-500" /> Borrowers
+                <Users className="h-5 w-5 text-orange-500" /> Friends
               </h2>
               <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
                 {summary.accounts.filter((a: any) => a.type === 'borrower').map((acc: any) => (
@@ -421,16 +421,18 @@ export default function DashboardPage() {
                     <CardContent>
                       <div className="text-2xl font-bold text-orange-500">{formatCurrency(acc.balance)}</div>
                       <p className="text-xs text-muted-foreground capitalize mt-1">
-                        Borrowed Amount
+                        Settlement Balance
                       </p>
                       <div className="mt-2">
-                        <RepayLoanDialog 
-                          borrowerAccount={acc} 
-                          onRepay={() => {
-                            mutate('/finance/summary');
-                            mutate('/transactions');
-                          }} 
-                        />
+                        {acc.balance !== 0 && (
+                          <RepayLoanDialog 
+                            borrowerAccount={acc} 
+                            onRepay={() => {
+                              mutate('/finance/summary');
+                              mutate('/transactions');
+                            }} 
+                          />
+                        )}
                       </div>
                     </CardContent>
                   </Card>
