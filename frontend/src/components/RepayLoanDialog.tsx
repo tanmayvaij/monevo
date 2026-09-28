@@ -78,11 +78,11 @@ export function RepayLoanDialog({ borrowerAccount, onRepay }: { borrowerAccount:
 
   return (
     <Dialog open={open} onOpenChange={setOpen}>
-      <DialogTrigger asChild>
+      <DialogTrigger render={
         <Button variant="outline" size="sm" className="gap-1 mt-3 w-full border-orange-500/30 text-orange-500 hover:bg-orange-500/10">
           <CheckCircle2 className="w-4 h-4" /> Settle Up
         </Button>
-      </DialogTrigger>
+      } />
       <DialogContent className="sm:max-w-[425px]">
         <DialogHeader>
           <DialogTitle>Settle Up</DialogTitle>
