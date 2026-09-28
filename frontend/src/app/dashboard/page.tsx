@@ -306,6 +306,17 @@ export default function DashboardPage() {
           </CardHeader>
           <CardContent>
             <div className="text-2xl font-bold text-orange-500">{formatCurrency(summary.total_lent)}</div>
+            <div className="flex gap-4 mt-2 text-xs">
+              <div className="flex flex-col">
+                <span className="text-muted-foreground">Owed to you</span>
+                <span className="font-semibold text-emerald-600">{formatCurrency(summary.total_owed_to_me)}</span>
+              </div>
+              <div className="w-[1px] bg-border"></div>
+              <div className="flex flex-col">
+                <span className="text-muted-foreground">You owe</span>
+                <span className="font-semibold text-red-500">{formatCurrency(summary.total_i_owe)}</span>
+              </div>
+            </div>
           </CardContent>
         </Card>
       </div>

@@ -317,8 +317,13 @@ def get_finance_summary(db: Session = Depends(database.get_db), current_user: mo
     total_invested = invested_accounts_balance + legacy_invested
     
     legacy_total_lent = sum(t.amount for t in transactions if t.type in ['loan_given', 'initial_loan_given']) - sum(t.amount for t in transactions if t.type == 'loan_repaid')
-    active_lent = sum(acc['balance'] for acc in account_balances if acc['type'] == 'borrower')
-    total_lent = legacy_total_lent + active_lent
+    active_owed_to_me = sum(acc['balance'] for acc in account_balances if acc['type'] == 'borrower' and acc['balance'] > 0)
+    active_i_owe = sum(abs(acc['balance']) for acc in account_balances if acc['type'] == 'borrower' and acc['balance'] < 0)
+    
+    total_owed_to_me = legacy_total_lent + active_owed_to_me
+    total_i_owe = active_i_owe
+    
+    total_lent = total_owed_to_me - total_i_owe
     
     net_worth = liquid_balance + total_invested + total_lent + credit_debt
     
@@ -361,6 +366,8 @@ def get_finance_summary(db: Session = Depends(database.get_db), current_user: mo
         "net_worth": net_worth,
         "total_invested": total_invested,
         "total_lent": total_lent,
+        "total_owed_to_me": total_owed_to_me,
+        "total_i_owe": total_i_owe,
         "accounts": account_balances,
         "monthly": monthly_list,
         "daily": daily_list,
