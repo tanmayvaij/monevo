@@ -31,6 +31,10 @@ export function AddTransactionDialog({ onAdd }: { onAdd: () => void }) {
   const [toAccountId, setToAccountId] = useState("");
   const [accounts, setAccounts] = useState<any[]>([]);
   const [error, setError] = useState<string | null>(null);
+  
+  const [splitWithBorrower, setSplitWithBorrower] = useState(false);
+  const [splitBorrowerId, setSplitBorrowerId] = useState("");
+  const [splitAmount, setSplitAmount] = useState("");
 
   useEffect(() => {
     const fetchAccounts = async () => {
@@ -56,7 +60,6 @@ export function AddTransactionDialog({ onAdd }: { onAdd: () => void }) {
     e.preventDefault();
     setError(null);
     
-    // Auto-fill category if it's an initial balance type and the user left it blank
     let finalCategory = category;
     if (!finalCategory) {
       if (type === 'initial_investment') finalCategory = 'Historical SIP';
@@ -64,23 +67,55 @@ export function AddTransactionDialog({ onAdd }: { onAdd: () => void }) {
     }
 
     try {
-      await api.post("/transactions", {
-        type,
-        amount: parseFloat(amount),
-        category: finalCategory,
-        description,
-        date: date,
-        account_id: accountId ? parseInt(accountId) : null,
-        to_account_id: (type === 'investment' || type === 'transfer') && toAccountId ? parseInt(toAccountId) : null,
-      });
+      const totalAmount = parseFloat(amount);
+      
+      if (type === 'expense' && splitWithBorrower && splitBorrowerId && splitAmount) {
+        const borrowerShare = parseFloat(splitAmount);
+        const myShare = totalAmount - borrowerShare;
+        
+        if (myShare < 0) throw new Error("Borrower share cannot exceed total amount.");
+        
+        if (myShare > 0) {
+          await api.post("/transactions", {
+            type: "expense",
+            amount: myShare,
+            category: finalCategory || "Split Expense",
+            description: description ? `${description} (My Share)` : "Split Expense (My Share)",
+            date: date,
+            account_id: accountId ? parseInt(accountId) : null,
+          });
+        }
+        
+        await api.post("/transfers", {
+          from_account_id: accountId ? parseInt(accountId) : null,
+          to_account_id: parseInt(splitBorrowerId),
+          amount: borrowerShare,
+          category: "Loan Given",
+          description: description ? `${description} (Borrower Share)` : "Split Expense (Borrower Share)",
+          date: date,
+        });
+      } else {
+        await api.post("/transactions", {
+          type,
+          amount: totalAmount,
+          category: finalCategory,
+          description,
+          date: date,
+          account_id: accountId ? parseInt(accountId) : null,
+          to_account_id: (type === 'investment' || type === 'transfer') && toAccountId ? parseInt(toAccountId) : null,
+        });
+      }
+      
       setOpen(false);
       onAdd();
       setAmount("");
       setCategory("");
       setDescription("");
+      setSplitWithBorrower(false);
+      setSplitAmount("");
     } catch (err: any) {
       console.error(err);
-      setError(err.response?.data?.detail || "Failed to add transaction. Please try again.");
+      setError(err.response?.data?.detail || err.message || "Failed to add transaction. Please try again.");
     }
   };
 
@@ -178,6 +213,61 @@ export function AddTransactionDialog({ onAdd }: { onAdd: () => void }) {
             <Label htmlFor="description">Description (Optional)</Label>
             <Input id="description" value={description} onChange={(e) => setDescription(e.target.value)} />
           </div>
+
+          {type === 'expense' && (
+            <div className="pt-2 pb-2 rounded-lg border border-border p-3 space-y-4 bg-muted/20">
+              <div className="flex items-center space-x-2">
+                <input 
+                  type="checkbox" 
+                  id="split" 
+                  checked={splitWithBorrower} 
+                  onChange={(e) => setSplitWithBorrower(e.target.checked)}
+                  className="rounded border-gray-300 w-4 h-4 text-orange-600 focus:ring-orange-500"
+                />
+                <Label htmlFor="split" className="cursor-pointer font-medium text-orange-600">
+                  Split bill with a borrower?
+                </Label>
+              </div>
+              
+              {splitWithBorrower && (
+                <div className="space-y-4 pl-6 border-l-2 border-orange-200 mt-2">
+                  <div className="space-y-2">
+                    <Label htmlFor="splitBorrower">Select Borrower</Label>
+                    <Select value={splitBorrowerId} onValueChange={setSplitBorrowerId}>
+                      <SelectTrigger>
+                        <SelectValue placeholder="Who are you splitting with?">
+                          {accounts.find(a => a.id.toString() === splitBorrowerId)?.name}
+                        </SelectValue>
+                      </SelectTrigger>
+                      <SelectContent>
+                        {accounts
+                          .filter(acc => acc.type === 'borrower')
+                          .map(acc => (
+                            <SelectItem key={acc.id} value={acc.id.toString()}>{acc.name}</SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </div>
+                  <div className="space-y-2">
+                    <Label htmlFor="splitAmount">Borrower's Share (₹)</Label>
+                    <Input 
+                      id="splitAmount" 
+                      type="number" 
+                      step="0.01" 
+                      placeholder="e.g. 500"
+                      value={splitAmount} 
+                      onChange={(e) => setSplitAmount(e.target.value)} 
+                      max={amount}
+                    />
+                    <p className="text-xs text-muted-foreground">
+                      Your share will be {(parseFloat(amount || "0") - parseFloat(splitAmount || "0")).toFixed(2)}
+                    </p>
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
+
           {error && <p className="text-sm text-destructive font-medium">{error}</p>}
           <Button type="submit" className="w-full">Add Transaction</Button>
         </form>
