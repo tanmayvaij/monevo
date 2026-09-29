@@ -223,7 +223,7 @@ export default function DashboardPage() {
     .sort((a, b) => b.amount - a.amount);
 
   const currentMonthData = summary.monthly?.find((m: any) => m.month === selectedMonth) || { income: 0, expense: 0, investment: 0, savings: 0 };
-  const currentMonthSavingsNum = currentMonthData.income - currentMonthData.expense - currentMonthData.investment;
+  const currentMonthSavingsNum = currentMonthData.income - currentMonthData.expense;
   const savingsRateNum = currentMonthData.income > 0 ? ((currentMonthSavingsNum / currentMonthData.income) * 100).toFixed(1) : 0;
 
   const mostFreqCategory = Array.from(categoryTxCountMap.entries()).sort((a, b) => b[1] - a[1])[0]?.[0] || 'None';
