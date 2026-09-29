@@ -153,6 +153,20 @@ export default function DashboardPage() {
     });
   }, [transactions, selectedAccount, selectedMonth]);
 
+  const allExpensesForMonth = useMemo(() => {
+    if (!transactions) return [];
+    
+    const expenses = transactions.filter((tx: any) => 
+      tx.type === 'expense' && tx.date.startsWith(selectedMonth)
+    );
+    
+    return expenses.sort((a: any, b: any) => {
+      const dateDiff = new Date(b.date).getTime() - new Date(a.date).getTime();
+      if (dateDiff !== 0) return dateDiff;
+      return b.id - a.id;
+    });
+  }, [transactions, selectedMonth]);
+
   if (loading) return <div className="p-8">Loading dashboard...</div>;
 
   const PIE_COLORS = ['#3b82f6', '#10b981', '#f59e0b', '#ef4444', '#8b5cf6', '#ec4899', '#06b6d4'];
@@ -782,11 +796,18 @@ export default function DashboardPage() {
         </Card>
       </div>
 
-      <Card>
-        <CardHeader className="flex flex-row items-center justify-between">
-          <CardTitle className="text-xl">Transactions</CardTitle>
-          <div className="flex items-center gap-2">
-            <Select value={selectedAccount} onValueChange={(val) => { if (val) setSelectedAccount(val); }}>
+      <Tabs defaultValue="transactions" className="w-full">
+        <TabsList className="mb-4">
+          <TabsTrigger value="transactions">Account Transactions</TabsTrigger>
+          <TabsTrigger value="all_expenses">All Expenses</TabsTrigger>
+        </TabsList>
+
+        <TabsContent value="transactions">
+          <Card>
+            <CardHeader className="flex flex-row items-center justify-between">
+              <CardTitle className="text-xl">Transactions</CardTitle>
+              <div className="flex items-center gap-2">
+                <Select value={selectedAccount} onValueChange={(val) => { if (val) setSelectedAccount(val); }}>
               <SelectTrigger className="w-[200px]">
                 <SelectValue placeholder="Select Account">
                   {accounts.find((a: any) => a.id.toString() === selectedAccount)?.name}
@@ -893,6 +914,65 @@ export default function DashboardPage() {
           )}
         </CardContent>
       </Card>
+      </TabsContent>
+
+      <TabsContent value="all_expenses">
+        <Card>
+          <CardHeader className="flex flex-row items-center justify-between pb-2">
+            <CardTitle className="text-xl">All Expenses ({format(new Date(`${selectedMonth}-01`), "MMMM yyyy")})</CardTitle>
+            <div className="text-2xl font-bold text-destructive">
+              -{formatCurrency(allExpensesForMonth.reduce((sum: number, tx: any) => sum + tx.amount, 0))}
+            </div>
+          </CardHeader>
+          <CardContent>
+            {allExpensesForMonth.length === 0 ? (
+              <div className="text-center py-8 text-muted-foreground">No expenses found for this month.</div>
+            ) : (
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>Date</TableHead>
+                    <TableHead>Account</TableHead>
+                    <TableHead>Category</TableHead>
+                    <TableHead>Description</TableHead>
+                    <TableHead className="text-right">Amount</TableHead>
+                    <TableHead className="text-right">Actions</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {allExpensesForMonth.map((tx: any) => (
+                    <TableRow key={`expense-${tx.id}`}>
+                      <TableCell className="font-medium">
+                        {format(new Date(tx.date), "MMM d, yyyy, h:mm a")}
+                      </TableCell>
+                      <TableCell>
+                        {accounts?.find((a: any) => a.id === tx.account_id)?.name || 
+                         accounts?.find((a: any) => a.id === tx.to_account_id)?.name || "-"}
+                      </TableCell>
+                      <TableCell>{tx.category}</TableCell>
+                      <TableCell className="text-muted-foreground">{tx.description || "-"}</TableCell>
+                      <TableCell className="text-right font-medium text-destructive">
+                        -{formatCurrency(tx.amount)}
+                      </TableCell>
+                      <TableCell className="text-right">
+                        <EditTransactionDialog transaction={tx} onUpdate={() => {
+                          mutate('/transactions');
+                          mutate('/finance/summary');
+                          mutate('/accounts');
+                        }} />
+                        <Button variant="ghost" size="icon" onClick={() => setDeleteConfirmId(tx.id)} className="h-8 w-8 text-muted-foreground hover:text-destructive">
+                          <Trash2 className="h-4 w-4" />
+                        </Button>
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            )}
+          </CardContent>
+        </Card>
+      </TabsContent>
+    </Tabs>
 
       <ConfirmDeleteDialog 
         isOpen={deleteConfirmId !== null} 
