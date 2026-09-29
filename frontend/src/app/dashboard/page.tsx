@@ -841,6 +841,13 @@ export default function DashboardPage() {
                     }
                   }
                   
+                  if (displayAmount < 0) {
+                    displayStyle = { 
+                      ...displayStyle, 
+                      sign: displayStyle.sign === '+' ? '-' : (displayStyle.sign === '-' ? '+' : displayStyle.sign) 
+                    };
+                  }
+
                   const accountObj = summary.accounts?.find((a: any) => a.id.toString() === selectedAccount);
                   if (accountObj?.type === 'borrower') {
                     if (displayStyle.sign === '+') {
@@ -861,7 +868,7 @@ export default function DashboardPage() {
                       </TableCell>
                       <TableCell className="text-muted-foreground">{tx.description || "-"}</TableCell>
                       <TableCell className={`text-right font-medium ${displayStyle.color}`}>
-                        {displayStyle.sign}{formatCurrency(displayAmount)}
+                        {displayStyle.sign}{formatCurrency(Math.abs(displayAmount))}
                       </TableCell>
                       <TableCell className="text-right text-muted-foreground font-medium tabular-nums">
                         {runningBalance !== null 
