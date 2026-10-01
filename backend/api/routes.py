@@ -101,16 +101,16 @@ def update_account(account_id: int, account_update: schemas.AccountUpdate, db: S
         acc_txs = [t for t in transactions if t.account_id == account.id]
         to_acc_txs = [t for t in transactions if t.to_account_id == account.id]
         
-        acc_inflows = sum(t.amount for t in acc_txs if t.type in ['income', 'investment_withdrawn', 'loan_repaid', 'initial_investment', 'initial_loan_given', 'opening_balance']) + \
+        acc_inflows = sum(t.amount for t in acc_txs if t.type in ['income', 'investment_withdrawn', 'loan_repaid', 'initial_investment', 'initial_loan_given', 'opening_balance', 'reimbursement_received', 'initial_receivable']) + \
                       sum(t.amount for t in to_acc_txs if t.type in ['transfer', 'investment'])
-        acc_outflows = sum(t.amount for t in acc_txs if t.type in ['expense', 'investment', 'loan_given', 'transfer'])
+        acc_outflows = sum(t.amount for t in acc_txs if t.type in ['expense', 'investment', 'loan_given', 'transfer', 'reimbursable_expense'])
         
         current_balance = acc_inflows - acc_outflows
         difference = target_balance - current_balance
         
         opening_tx = db.query(models.Transaction).filter(
             models.Transaction.account_id == account.id,
-            models.Transaction.type.in_(['opening_balance', 'initial_investment', 'initial_loan_given'])
+            models.Transaction.type.in_(['opening_balance', 'initial_investment', 'initial_loan_given', 'initial_receivable'])
         ).first()
 
         if opening_tx:
@@ -155,7 +155,7 @@ def create_transaction(transaction: schemas.TransactionCreate, db: Session = Dep
     return db_transaction
 
 @router.get("/transactions", response_model=list[schemas.TransactionResponse])
-def get_transactions(skip: int = 0, limit: int = 100, db: Session = Depends(database.get_db), current_user: models.User = Depends(get_current_user)):
+def get_transactions(skip: int = 0, limit: int = 10000, db: Session = Depends(database.get_db), current_user: models.User = Depends(get_current_user)):
     transactions = db.query(models.Transaction).filter(models.Transaction.user_id == current_user.id).order_by(models.Transaction.date.desc()).offset(skip).limit(limit).all()
     return transactions
 
@@ -250,49 +250,126 @@ def get_finance_summary(db: Session = Depends(database.get_db), current_user: mo
     accounts = db.query(models.Account).filter(models.Account.user_id == current_user.id).all()
     liquid_acc_ids = {a.id for a in accounts if a.type in ['bank', 'cash']}
     
-    # Calculate Balance History
+    # Calculate Balance & Networth History
     balance_history_map = {}
+    networth_history_map = {}
+    invested_history_map = {}
+    owed_to_me_history_map = {}
+    owed_by_me_history_map = {}
+    
     current_run_balance = 0
+    current_run_networth = 0
+    
+    acc_balances = {a.id: 0 for a in accounts}
+    acc_types = {a.id: a.type for a in accounts}
+    legacy_invested = 0
+    legacy_lent = 0
+    
     sorted_txs = sorted(transactions, key=lambda x: (x.date, x.id))
     
     for t in sorted_txs:
         amount_change = 0
         affects_liquid = False
         
-        if t.type in ['income', 'opening_balance', 'investment_withdrawn', 'loan_repaid', 'initial_loan_given']:
+        if t.type in ['income', 'opening_balance', 'initial_investment', 'initial_loan_given', 'initial_receivable']:
+            if t.account_id in acc_balances:
+                acc_balances[t.account_id] += t.amount
             if t.account_id in liquid_acc_ids:
-                amount_change += t.amount
-                affects_liquid = True
-        elif t.type in ['expense', 'investment', 'loan_given']:
-            if t.account_id in liquid_acc_ids:
-                amount_change -= t.amount
-                affects_liquid = True
-        elif t.type == 'transfer':
-            if t.account_id in liquid_acc_ids:
-                amount_change -= t.amount
-                affects_liquid = True
-            if t.to_account_id in liquid_acc_ids:
                 amount_change += t.amount
                 affects_liquid = True
                 
-        if affects_liquid:
-            current_run_balance += amount_change
-            day_str = t.date.strftime('%Y-%m-%d')
-            balance_history_map[day_str] = current_run_balance
+        elif t.type in ['expense']:
+            if t.account_id in acc_balances:
+                acc_balances[t.account_id] -= t.amount
+            if t.account_id in liquid_acc_ids:
+                amount_change -= t.amount
+                affects_liquid = True
+                
+        elif t.type in ['transfer', 'investment', 'loan_given', 'reimbursable_expense']:
+            if t.account_id in acc_balances:
+                acc_balances[t.account_id] -= t.amount
+            if t.account_id in liquid_acc_ids:
+                amount_change -= t.amount
+                affects_liquid = True
+                
+            if t.to_account_id is not None:
+                if t.to_account_id in acc_balances:
+                    acc_balances[t.to_account_id] += t.amount
+                if t.to_account_id in liquid_acc_ids:
+                    amount_change += t.amount
+                    affects_liquid = True
+            else:
+                if t.type == 'investment':
+                    legacy_invested += t.amount
+                elif t.type in ['loan_given', 'reimbursable_expense']:
+                    legacy_lent += t.amount
+                    
+        elif t.type in ['investment_withdrawn', 'loan_repaid', 'reimbursement_received']:
+            if t.account_id in acc_balances:
+                acc_balances[t.account_id] += t.amount
+            if t.account_id in liquid_acc_ids:
+                amount_change += t.amount
+                affects_liquid = True
+                
+            if t.to_account_id is not None:
+                if t.to_account_id in acc_balances:
+                    acc_balances[t.to_account_id] -= t.amount
+                if t.to_account_id in liquid_acc_ids:
+                    amount_change -= t.amount
+                    affects_liquid = True
+            else:
+                if t.type == 'investment_withdrawn':
+                    legacy_invested -= t.amount
+                elif t.type in ['loan_repaid', 'reimbursement_received']:
+                    legacy_lent -= t.amount
+                
+        nw_change = 0
+        if t.type in ['income', 'opening_balance', 'initial_investment', 'initial_loan_given', 'initial_receivable']:
+            nw_change += t.amount
+        elif t.type in ['expense']:
+            nw_change -= t.amount
+            
+        current_run_balance += amount_change
+        current_run_networth += nw_change
+        
+        day_str = t.date.strftime('%Y-%m-%d')
+        balance_history_map[day_str] = current_run_balance
+        networth_history_map[day_str] = current_run_networth
+        
+        invested_history_map[day_str] = sum(bal for aid, bal in acc_balances.items() if acc_types.get(aid) == 'investment') + legacy_invested
+        owed_to_me_history_map[day_str] = sum(bal for aid, bal in acc_balances.items() if acc_types.get(aid) in ['borrower', 'company'] and bal > 0) + legacy_lent
+        owed_by_me_history_map[day_str] = sum(abs(bal) for aid, bal in acc_balances.items() if acc_types.get(aid) in ['borrower', 'company'] and bal < 0) + sum(abs(bal) for aid, bal in acc_balances.items() if acc_types.get(aid) == 'credit' and bal < 0)
             
     balance_history = []
-    if balance_history_map:
-        first_date_str = min(balance_history_map.keys())
+    if balance_history_map or networth_history_map:
+        dates = list(balance_history_map.keys()) + list(networth_history_map.keys())
+        first_date_str = min(dates)
         first_date = datetime.strptime(first_date_str, '%Y-%m-%d').date()
         today = datetime.now(timezone.utc).date()
         
         current_date = first_date
         last_balance = 0
+        last_networth = 0
+        last_invested = 0
+        last_owed_to_me = 0
+        last_owed_by_me = 0
         while current_date <= today:
             date_str = current_date.strftime('%Y-%m-%d')
             if date_str in balance_history_map:
                 last_balance = balance_history_map[date_str]
-            balance_history.append({"date": date_str, "balance": last_balance})
+            if date_str in networth_history_map:
+                last_networth = networth_history_map[date_str]
+                last_invested = invested_history_map.get(date_str, 0)
+                last_owed_to_me = owed_to_me_history_map.get(date_str, 0)
+                last_owed_by_me = owed_by_me_history_map.get(date_str, 0)
+            balance_history.append({
+                "date": date_str, 
+                "balance": last_balance, 
+                "networth": last_networth,
+                "invested": last_invested,
+                "owed_to_me": last_owed_to_me,
+                "owed_by_me": last_owed_by_me
+            })
             current_date += timedelta(days=1)
 
     # Calculate Per-Account Balances First
@@ -302,9 +379,9 @@ def get_finance_summary(db: Session = Depends(database.get_db), current_user: mo
         acc_txs = [t for t in transactions if t.account_id == acc.id]
         to_acc_txs = [t for t in transactions if t.to_account_id == acc.id]
         
-        acc_inflows = sum(t.amount for t in acc_txs if t.type in ['income', 'investment_withdrawn', 'loan_repaid', 'initial_investment', 'initial_loan_given', 'opening_balance']) + \
+        acc_inflows = sum(t.amount for t in acc_txs if t.type in ['income', 'investment_withdrawn', 'loan_repaid', 'initial_investment', 'initial_loan_given', 'opening_balance', 'reimbursement_received', 'initial_receivable']) + \
                       sum(t.amount for t in to_acc_txs if t.type in ['transfer', 'investment'])
-        acc_outflows = sum(t.amount for t in acc_txs if t.type in ['expense', 'investment', 'loan_given', 'transfer'])
+        acc_outflows = sum(t.amount for t in acc_txs if t.type in ['expense', 'investment', 'loan_given', 'transfer', 'reimbursable_expense'])
         
         account_balances.append({
             "id": acc.id,
@@ -313,7 +390,10 @@ def get_finance_summary(db: Session = Depends(database.get_db), current_user: mo
             "asset_class": acc.asset_class,
             "asset_subclass": acc.asset_subclass,
             "credit_limit": acc.credit_limit,
-            "balance": acc_inflows - acc_outflows
+            "salary_amount": acc.salary_amount,
+            "salary_account_id": acc.salary_account_id,
+            "balance": acc_inflows - acc_outflows,
+            "total_income_given": sum(t.amount for t in to_acc_txs if t.type == 'income')
         })
         
     liquid_balance = sum(acc['balance'] for acc in account_balances if acc['type'] in ['bank', 'cash'])
@@ -323,9 +403,9 @@ def get_finance_summary(db: Session = Depends(database.get_db), current_user: mo
     legacy_invested = sum(t.amount for t in transactions if t.type in ['investment', 'initial_investment'] and t.to_account_id is None) - sum(t.amount for t in transactions if t.type == 'investment_withdrawn')
     total_invested = invested_accounts_balance + legacy_invested
     
-    legacy_total_lent = sum(t.amount for t in transactions if t.type in ['loan_given', 'initial_loan_given']) - sum(t.amount for t in transactions if t.type == 'loan_repaid')
-    active_owed_to_me = sum(acc['balance'] for acc in account_balances if acc['type'] == 'borrower' and acc['balance'] > 0)
-    active_i_owe = sum(abs(acc['balance']) for acc in account_balances if acc['type'] == 'borrower' and acc['balance'] < 0)
+    legacy_total_lent = sum(t.amount for t in transactions if t.type in ['loan_given', 'initial_loan_given', 'reimbursable_expense', 'initial_receivable']) - sum(t.amount for t in transactions if t.type in ['loan_repaid', 'reimbursement_received'])
+    active_owed_to_me = sum(acc['balance'] for acc in account_balances if (acc['type'] == 'borrower' or acc['type'] == 'company') and acc['balance'] > 0)
+    active_i_owe = sum(abs(acc['balance']) for acc in account_balances if (acc['type'] == 'borrower' or acc['type'] == 'company') and acc['balance'] < 0)
     
     total_owed_to_me = legacy_total_lent + active_owed_to_me
     total_i_owe = active_i_owe
@@ -361,7 +441,7 @@ def get_finance_summary(db: Session = Depends(database.get_db), current_user: mo
             daily_data[day]["investment"] += t.amount
 
     for data in monthly_data.values():
-        data["savings"] = data["income"] - data["expense"] - data["investment"]
+        data["savings"] = data["income"] - data["expense"]
 
     monthly_list = sorted(monthly_data.values(), key=lambda x: x["month"])
     daily_list = sorted(daily_data.values(), key=lambda x: x["day"])

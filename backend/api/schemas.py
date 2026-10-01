@@ -27,6 +27,10 @@ class AccountCreate(BaseModel):
     asset_class: Optional[str] = None
     asset_subclass: Optional[str] = None
     credit_limit: Optional[float] = None
+    salary_amount: Optional[float] = None
+    salary_account_id: Optional[int] = None
+    interest_rate: Optional[float] = None
+    maturity_date: Optional[datetime] = None
 
 class AccountUpdate(BaseModel):
     name: Optional[str] = None
@@ -36,6 +40,10 @@ class AccountUpdate(BaseModel):
     balance: Optional[float] = None
     balance_date: Optional[datetime] = None
     credit_limit: Optional[float] = None
+    salary_amount: Optional[float] = None
+    salary_account_id: Optional[int] = None
+    interest_rate: Optional[float] = None
+    maturity_date: Optional[datetime] = None
 
 class AccountResponse(AccountCreate):
     id: int

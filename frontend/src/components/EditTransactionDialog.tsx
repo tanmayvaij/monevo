@@ -112,7 +112,7 @@ export function EditTransactionDialog({ transaction, onUpdate }: EditTransaction
           description: description ? `${description} (My Share)` : "Split Expense (My Share)",
           date: date,
           account_id: accountId ? parseInt(accountId) : null,
-          to_account_id: (type === 'investment' || type === 'transfer') && toAccountId ? parseInt(toAccountId) : null,
+          to_account_id: (type === 'investment' || type === 'transfer' || type === 'loan_given' || type === 'loan_repaid' || type === 'reimbursable_expense' || type === 'reimbursement_received' || type === 'income') && toAccountId ? parseInt(toAccountId) : null,
         });
         
         for (const split of shares) {
@@ -135,7 +135,7 @@ export function EditTransactionDialog({ transaction, onUpdate }: EditTransaction
           description,
           date: date,
           account_id: accountId ? parseInt(accountId) : null,
-          to_account_id: (type === 'investment' || type === 'transfer') && toAccountId ? parseInt(toAccountId) : null,
+          to_account_id: (type === 'investment' || type === 'transfer' || type === 'loan_given' || type === 'loan_repaid' || type === 'reimbursable_expense' || type === 'reimbursement_received' || type === 'income') && toAccountId ? parseInt(toAccountId) : null,
         });
       }
       
@@ -178,6 +178,12 @@ export function EditTransactionDialog({ transaction, onUpdate }: EditTransaction
                 <SelectItem value="initial_loan_given">Initial Loan Balance</SelectItem>
                 <SelectItem value="loan_repaid">Split Clear</SelectItem>
                 <SelectItem value="initial_balance">Initial Bank Balance</SelectItem>
+                {accounts.some(a => a.type === 'company') && (
+                  <>
+                    <SelectItem value="reimbursable_expense">Reimbursable Expense</SelectItem>
+                    <SelectItem value="reimbursement_received">Reimbursement Received</SelectItem>
+                  </>
+                )}
               </SelectContent>
             </Select>
           </div>
@@ -201,18 +207,26 @@ export function EditTransactionDialog({ transaction, onUpdate }: EditTransaction
             </div>
           )}
 
-          {(type === 'investment' || type === 'transfer') && (
+          {(type === 'investment' || type === 'transfer' || type === 'loan_given' || type === 'loan_repaid' || type === 'reimbursable_expense' || type === 'reimbursement_received' || type === 'income') && (
             <div className="space-y-2">
-              <Label htmlFor={`to_account-${transaction.id}`}>Destination Account</Label>
+              <Label htmlFor={`to_account-${transaction.id}`}>
+                {type === 'income' ? 'Source Entity (Optional)' : (type === 'loan_repaid' || type === 'reimbursement_received' ? 'From' : 'Destination Account')}
+              </Label>
               <Select value={toAccountId} onValueChange={(val) => { if (val) setToAccountId(val); }}>
                 <SelectTrigger>
-                  <SelectValue placeholder="Select destination">
+                  <SelectValue placeholder={type === 'income' ? 'Select Company' : 'Select destination'}>
                     {accounts.find(a => a.id.toString() === toAccountId)?.name}
                   </SelectValue>
                 </SelectTrigger>
                 <SelectContent>
                   {accounts
-                    .filter(acc => type === 'investment' ? acc.type === 'investment' : acc.id.toString() !== accountId)
+                    .filter(acc => {
+                      if (type === 'income') return acc.type === 'company' || acc.type === 'borrower';
+                      if (type === 'investment') return acc.type === 'investment';
+                      if (type === 'loan_given' || type === 'loan_repaid') return acc.type === 'borrower';
+                      if (type === 'reimbursable_expense' || type === 'reimbursement_received') return acc.type === 'company';
+                      return acc.id.toString() !== accountId && acc.type !== 'investment';
+                    })
                     .map(acc => (
                       <SelectItem key={acc.id} value={acc.id.toString()}>{acc.name}</SelectItem>
                   ))}
@@ -287,7 +301,7 @@ export function EditTransactionDialog({ transaction, onUpdate }: EditTransaction
                   <div className="space-y-2">
                     <Label>Who is splitting this with you?</Label>
                     <div className="space-y-2 max-h-[150px] overflow-y-auto pr-2">
-                      {accounts.filter(a => a.type === 'borrower').map(acc => {
+                      {accounts.filter(a => a.type === 'borrower' || a.type === 'company').map(acc => {
                         const isSelected = selectedBorrowers.includes(acc.id.toString());
                         let displayShare = "0.00";
                         if (isSelected) {

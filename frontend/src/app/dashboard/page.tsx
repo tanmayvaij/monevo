@@ -9,9 +9,11 @@ import { EditTransactionDialog } from "@/components/EditTransactionDialog";
 import { TransferDialog } from "@/components/TransferDialog";
 import { InitialBalanceModal } from "@/components/InitialBalanceModal";
 import { RepayLoanDialog } from "@/components/RepayLoanDialog";
+import { AddSalaryDialog } from "@/components/AddSalaryDialog";
+import { PayCreditBillDialog } from "@/components/PayCreditBillDialog";
 import { ConfirmDeleteDialog } from "@/components/ConfirmDeleteDialog";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { ArrowDownRight, ArrowUpRight, ArrowRight, DollarSign, Trash2, Wallet, BarChart2, LineChart as LineChartIcon, CheckSquare, Calendar, TrendingUp, Download, Landmark, CreditCard, Users } from "lucide-react";
+import { ArrowDownRight, ArrowUpRight, ArrowRight, DollarSign, Trash2, Wallet, BarChart2, LineChart as LineChartIcon, CheckSquare, Calendar, TrendingUp, Download, Landmark, CreditCard, Users, Briefcase } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { format, isSameDay } from "date-fns";
 import api from "@/lib/api";
@@ -89,6 +91,7 @@ export default function DashboardPage() {
       case 'income':
       case 'opening_balance':
       case 'loan_repaid':
+      case 'reimbursement_received':
         return { color: 'text-emerald-500', sign: '+' };
       case 'expense':
         return { color: 'text-destructive', sign: '-' };
@@ -97,7 +100,9 @@ export default function DashboardPage() {
         return { color: 'text-blue-500', sign: type === 'investment' ? '-' : '+' };
       case 'loan_given':
       case 'initial_loan_given':
-        return { color: 'text-orange-500', sign: type === 'loan_given' ? '-' : '+' };
+      case 'reimbursable_expense':
+      case 'initial_receivable':
+        return { color: 'text-orange-500', sign: (type === 'loan_given' || type === 'reimbursable_expense') ? '-' : '+' };
       case 'transfer':
         return { color: 'text-muted-foreground', sign: '' };
       default:
@@ -116,24 +121,46 @@ export default function DashboardPage() {
     });
       
     const balances: Record<number, number> = {};
+    const companyCumulative: Record<number, number> = {};
     
     const withBalances = sorted.map(tx => {
       if (tx.account_id && balances[tx.account_id] === undefined) balances[tx.account_id] = 0;
       if (tx.to_account_id && balances[tx.to_account_id] === undefined) balances[tx.to_account_id] = 0;
+      if (tx.to_account_id && companyCumulative[tx.to_account_id] === undefined) companyCumulative[tx.to_account_id] = 0;
 
-      if (['income', 'opening_balance', 'investment_withdrawn', 'loan_repaid', 'initial_investment', 'initial_loan_given'].includes(tx.type)) {
+      if (['income', 'opening_balance', 'investment_withdrawn', 'loan_repaid', 'initial_investment', 'initial_loan_given', 'reimbursement_received', 'initial_receivable'].includes(tx.type)) {
         if (tx.account_id) balances[tx.account_id] += tx.amount;
-      } else if (['expense', 'investment', 'loan_given'].includes(tx.type)) {
+      } else if (['expense', 'investment', 'loan_given', 'reimbursable_expense'].includes(tx.type)) {
         if (tx.account_id) balances[tx.account_id] -= tx.amount;
       } else if (tx.type === 'transfer') {
         if (tx.account_id) balances[tx.account_id] -= tx.amount;
+      }
+
+      // Handle destination account balances to match backend
+      if (['transfer', 'investment'].includes(tx.type)) {
         if (tx.to_account_id) balances[tx.to_account_id] += tx.amount;
+      }
+      if (['loan_given', 'reimbursable_expense', 'initial_receivable', 'initial_loan_given'].includes(tx.type)) {
+        if (tx.to_account_id) balances[tx.to_account_id] += tx.amount;
+      }
+      if (['loan_repaid', 'reimbursement_received', 'investment_withdrawn'].includes(tx.type)) {
+        if (tx.to_account_id) balances[tx.to_account_id] -= tx.amount;
+      }
+      
+      // Calculate true cumulative ledger for companies/borrowers
+      if (tx.to_account_id) {
+        if (['income', 'reimbursement_received', 'loan_repaid', 'opening_balance', 'transfer'].includes(tx.type)) {
+          companyCumulative[tx.to_account_id] += tx.amount;
+        } else if (['reimbursable_expense', 'loan_given', 'initial_loan_given'].includes(tx.type)) {
+          companyCumulative[tx.to_account_id] -= tx.amount;
+        }
       }
       
       return { 
         ...tx, 
         running_balance: tx.account_id ? balances[tx.account_id] : null,
-        running_balance_dest: tx.to_account_id ? balances[tx.to_account_id] : null
+        running_balance_dest: tx.to_account_id ? balances[tx.to_account_id] : null,
+        running_company_cumulative: tx.to_account_id ? companyCumulative[tx.to_account_id] : null
       };
     });
     
@@ -397,6 +424,17 @@ export default function DashboardPage() {
                           </div>
                         </div>
                       ) : null}
+                      
+                      {acc.balance < 0 && (
+                        <PayCreditBillDialog 
+                          creditAccount={acc} 
+                          onPay={() => {
+                            mutate('/accounts');
+                            mutate('/finance/summary');
+                            mutate('/transactions');
+                          }} 
+                        />
+                      )}
                     </CardContent>
                   </Card>
                 ))}
@@ -466,11 +504,47 @@ export default function DashboardPage() {
               </div>
             </div>
           )}
+
+          {summary.accounts.some((a: any) => a.type === 'company') && (
+            <div>
+              <h2 className="text-lg font-semibold tracking-tight mb-3 flex items-center gap-2">
+                <Briefcase className="h-5 w-5 text-emerald-500" /> Companies
+              </h2>
+              <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
+                {summary.accounts.filter((a: any) => a.type === 'company').map((acc: any) => (
+                  <Card key={acc.id} className="bg-secondary/20 hover:border-emerald-500/30 transition-colors">
+                    <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+                      <CardTitle className="text-sm font-medium truncate pr-2" title={acc.name}>
+                        {acc.name}
+                      </CardTitle>
+                      <Briefcase className="h-4 w-4 text-emerald-500 shrink-0" />
+                    </CardHeader>
+                    <CardContent>
+                      <div className="text-2xl font-bold text-emerald-500">{formatCurrency(acc.total_income_given || 0)}</div>
+                      <p className="text-xs text-muted-foreground mt-1">
+                        Total Received
+                      </p>
+                      <div className="mt-2">
+                        <AddSalaryDialog 
+                          companyAccount={acc} 
+                          accounts={summary.accounts} 
+                          onAdd={() => {
+                            mutate('/finance/summary');
+                            mutate('/transactions');
+                          }} 
+                        />
+                      </div>
+                    </CardContent>
+                  </Card>
+                ))}
+              </div>
+            </div>
+          )}
         </div>
       )}
 
 
-      {/* Liquid Balance Trend (Moved up) */}
+      {/* Balance & Net Worth Trends */}
       <div className="grid gap-4 md:grid-cols-1 mb-8">
         <Card className="col-span-1">
           <CardHeader>
@@ -521,6 +595,75 @@ export default function DashboardPage() {
               <div className="text-muted-foreground flex flex-col items-center justify-center space-y-2">
                 <LineChartIcon className="h-8 w-8 opacity-20" />
                 <span>No balance history available yet.</span>
+              </div>
+            )}
+          </CardContent>
+        </Card>
+
+        <Card className="col-span-1">
+          <CardHeader>
+            <CardTitle>Net Worth Trend</CardTitle>
+            <CardDescription>Your total wealth over time</CardDescription>
+          </CardHeader>
+          <CardContent className="h-[300px] w-full flex items-center justify-center">
+            {summary.balance_history && summary.balance_history.length > 0 ? (
+              <ResponsiveContainer width="100%" height="100%">
+                <AreaChart data={summary.balance_history} margin={{ top: 10, right: 10, left: 10, bottom: 0 }}>
+                  <defs>
+                    <linearGradient id="colorNetworth" x1="0" y1="0" x2="0" y2="1">
+                      <stop offset="5%" stopColor="#10b981" stopOpacity={0.4}/>
+                      <stop offset="95%" stopColor="#10b981" stopOpacity={0}/>
+                    </linearGradient>
+                  </defs>
+                  <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="hsl(var(--border))" />
+                  <XAxis 
+                    dataKey="date" 
+                    stroke="hsl(var(--border))" 
+                    tick={{ fill: '#888888' }}
+                    fontSize={12} 
+                    tickLine={false} 
+                    axisLine={false}
+                    tickFormatter={(val) => {
+                      try { return format(new Date(val), 'MMM d'); } catch(e) { return val; }
+                    }}
+                  />
+                  <YAxis 
+                    stroke="hsl(var(--border))" 
+                    tick={{ fill: '#888888' }}
+                    fontSize={12} 
+                    tickLine={false} 
+                    axisLine={false} 
+                    tickFormatter={(value) => formatCurrency(value)} 
+                  />
+                  <Tooltip 
+                    content={({ active, payload, label }: any) => {
+                      if (active && payload && payload.length) {
+                        const data = payload[0].payload;
+                        let dateLabel = label;
+                        try { dateLabel = format(new Date(label), 'MMM d, yyyy'); } catch(e) {}
+                        return (
+                          <div className="bg-card text-card-foreground border border-border rounded-lg p-3 shadow-md min-w-[200px]">
+                            <p className="text-muted-foreground mb-3 text-sm border-b border-border/50 pb-2">{dateLabel}</p>
+                            <p className="font-bold text-emerald-500 mb-2 text-sm flex justify-between"><span>Net Worth:</span> <span>{formatCurrency(data.networth || 0)}</span></p>
+                            <div className="text-xs space-y-1.5 text-muted-foreground">
+                              <p className="flex justify-between"><span>Liquid:</span> <span className="text-foreground">{formatCurrency(data.balance || 0)}</span></p>
+                              <p className="flex justify-between"><span>Invested:</span> <span className="text-foreground">{formatCurrency(data.invested || 0)}</span></p>
+                              <p className="flex justify-between"><span>Owed to me:</span> <span className="text-foreground">{formatCurrency(data.owed_to_me || 0)}</span></p>
+                              <p className="flex justify-between"><span>Owed by me:</span> <span className="text-destructive font-medium">{formatCurrency(data.owed_by_me || 0)}</span></p>
+                            </div>
+                          </div>
+                        );
+                      }
+                      return null;
+                    }}
+                  />
+                  <Area type="monotone" dataKey="networth" stroke="#10b981" strokeWidth={2} fillOpacity={1} fill="url(#colorNetworth)" />
+                </AreaChart>
+              </ResponsiveContainer>
+            ) : (
+              <div className="text-muted-foreground flex flex-col items-center justify-center space-y-2">
+                <LineChartIcon className="h-8 w-8 opacity-20" />
+                <span>No net worth history available yet.</span>
               </div>
             )}
           </CardContent>
@@ -852,14 +995,22 @@ export default function DashboardPage() {
                   let displayStyle = style;
                   let runningBalance = tx.running_balance;
                   
-                  if (tx.type === 'transfer') {
-                    if (tx.account_id === parseInt(selectedAccount)) {
-                      displayStyle = getTransactionStyle('expense');
+                  if (selectedAccount !== 'all') {
+                    if (tx.to_account_id === parseInt(selectedAccount)) {
+                      const accountObj = summary.accounts?.find((a: any) => a.id.toString() === selectedAccount);
+                      if (accountObj?.type === 'company' || accountObj?.type === 'borrower') {
+                        runningBalance = tx.running_company_cumulative;
+                      } else {
+                        runningBalance = tx.running_balance_dest;
+                      }
+                      if (tx.type === 'transfer') displayStyle = getTransactionStyle('income');
+                    } else if (tx.account_id === parseInt(selectedAccount)) {
                       runningBalance = tx.running_balance;
-                    } else if (tx.to_account_id === parseInt(selectedAccount)) {
-                      displayStyle = getTransactionStyle('income');
-                      runningBalance = tx.running_balance_dest;
+                      if (tx.type === 'transfer') displayStyle = getTransactionStyle('expense');
                     }
+                  } else if (tx.type === 'transfer') {
+                    // Default for 'all' accounts view
+                    displayStyle = style;
                   }
                   
                   if (displayAmount < 0) {
@@ -869,15 +1020,6 @@ export default function DashboardPage() {
                     };
                   }
 
-                  const accountObj = summary.accounts?.find((a: any) => a.id.toString() === selectedAccount);
-                  if (accountObj?.type === 'borrower') {
-                    if (displayStyle.sign === '+') {
-                      displayStyle = { ...displayStyle, color: 'text-orange-500' };
-                    } else if (displayStyle.sign === '-') {
-                      displayStyle = { ...displayStyle, color: 'text-emerald-500' };
-                    }
-                  }
-
                   return (
                     <TableRow key={tx.id}>
                       <TableCell className="font-medium">
@@ -885,7 +1027,7 @@ export default function DashboardPage() {
                       </TableCell>
                       <TableCell>{tx.category}</TableCell>
                       <TableCell className="capitalize text-muted-foreground">
-                        {tx.category === 'Balance Adjustment' ? 'Adjustment' : tx.category.includes('Split') ? 'Split' : tx.type.replace('_', ' ')}
+                        {tx.category === 'Balance Adjustment' ? 'Adjustment' : tx.category === 'Credit Card Bill' ? 'Bill Payment' : tx.category.includes('Split') ? 'Split' : tx.type.replace(/_/g, ' ')}
                       </TableCell>
                       <TableCell className="text-muted-foreground">{tx.description || "-"}</TableCell>
                       <TableCell className={`text-right font-medium ${displayStyle.color}`}>
