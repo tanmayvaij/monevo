@@ -44,6 +44,7 @@ class AccountUpdate(BaseModel):
     salary_account_id: Optional[int] = None
     interest_rate: Optional[float] = None
     maturity_date: Optional[datetime] = None
+    from_account_id: Optional[int] = None
 
 class AccountResponse(AccountCreate):
     id: int
@@ -83,6 +84,10 @@ class TransactionResponse(TransactionCreate):
 class Token(BaseModel):
     access_token: str
     token_type: str
+    refresh_token: Optional[str] = None
+
+class RefreshTokenRequest(BaseModel):
+    refresh_token: str
 
 class TransferCreate(BaseModel):
     from_account_id: int

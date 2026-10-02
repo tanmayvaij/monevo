@@ -18,7 +18,8 @@ def get_current_user(token: str = Depends(oauth2_scheme), db: Session = Depends(
     try:
         payload = jwt.decode(token, auth.SECRET_KEY, algorithms=[auth.ALGORITHM])
         email: str = payload.get("sub")
-        if email is None:
+        token_type: str = payload.get("type")
+        if email is None or token_type != "access":
             raise credentials_exception
     except JWTError:
         raise credentials_exception
@@ -49,11 +50,33 @@ def login(form_data: OAuth2PasswordRequestForm = Depends(), db: Session = Depend
             detail="Incorrect email or password",
             headers={"WWW-Authenticate": "Bearer"},
         )
-    access_token_expires = timedelta(minutes=auth.ACCESS_TOKEN_EXPIRE_MINUTES)
-    access_token = auth.create_access_token(
-        data={"sub": user.email}, expires_delta=access_token_expires
+    access_token = auth.create_access_token(data={"sub": user.email})
+    refresh_token = auth.create_refresh_token(data={"sub": user.email})
+    return {"access_token": access_token, "token_type": "bearer", "refresh_token": refresh_token}
+
+@router.post("/auth/refresh", response_model=schemas.Token)
+def refresh_token(request: schemas.RefreshTokenRequest, db: Session = Depends(database.get_db)):
+    credentials_exception = HTTPException(
+        status_code=status.HTTP_401_UNAUTHORIZED,
+        detail="Could not validate credentials",
+        headers={"WWW-Authenticate": "Bearer"},
     )
-    return {"access_token": access_token, "token_type": "bearer"}
+    try:
+        payload = jwt.decode(request.refresh_token, auth.SECRET_KEY, algorithms=[auth.ALGORITHM])
+        email: str = payload.get("sub")
+        token_type: str = payload.get("type")
+        if email is None or token_type != "refresh":
+            raise credentials_exception
+    except JWTError:
+        raise credentials_exception
+        
+    user = db.query(models.User).filter(models.User.email == email).first()
+    if user is None:
+        raise credentials_exception
+        
+    access_token = auth.create_access_token(data={"sub": user.email})
+    new_refresh_token = auth.create_refresh_token(data={"sub": user.email})
+    return {"access_token": access_token, "token_type": "bearer", "refresh_token": new_refresh_token}
 
 @router.get("/users/me", response_model=schemas.UserResponse)
 def read_users_me(current_user: models.User = Depends(get_current_user)):
@@ -92,9 +115,6 @@ def update_account(account_id: int, account_update: schemas.AccountUpdate, db: S
     if 'balance' in update_data:
         target_balance = update_data.pop('balance')
         balance_date = update_data.pop('balance_date', None)
-        if not balance_date:
-            from datetime import datetime, timezone
-            balance_date = datetime.now(timezone.utc)
             
         # Calculate current balance
         transactions = db.query(models.Transaction).filter(models.Transaction.user_id == current_user.id).all()
@@ -108,16 +128,31 @@ def update_account(account_id: int, account_update: schemas.AccountUpdate, db: S
         current_balance = acc_inflows - acc_outflows
         difference = target_balance - current_balance
         
-        opening_tx = db.query(models.Transaction).filter(
-            models.Transaction.account_id == account.id,
-            models.Transaction.type.in_(['opening_balance', 'initial_investment', 'initial_loan_given', 'initial_receivable'])
-        ).first()
+        initial_tx = db.query(models.Transaction).filter(
+            ((models.Transaction.account_id == account.id) & models.Transaction.type.in_(['opening_balance', 'initial_investment', 'initial_loan_given', 'initial_receivable'])) |
+            ((models.Transaction.to_account_id == account.id) & (models.Transaction.type == 'transfer'))
+        ).order_by(models.Transaction.date).first()
 
-        if opening_tx:
+        if initial_tx:
             if abs(difference) > 0.001:
-                opening_tx.amount += difference
+                initial_tx.amount += difference
             if balance_date:
-                opening_tx.date = balance_date
+                initial_tx.date = balance_date
+                
+            if 'from_account_id' in update_data:
+                from_acc_id = update_data.pop('from_account_id')
+                if from_acc_id:
+                    initial_tx.type = 'transfer'
+                    initial_tx.account_id = from_acc_id
+                    initial_tx.to_account_id = account.id
+                else:
+                    initial_tx.type = 'opening_balance'
+                    initial_tx.account_id = account.id
+                    initial_tx.to_account_id = None
+            else:
+                update_data.pop('from_account_id', None)
+        else:
+            update_data.pop('from_account_id', None)
             
     for key, value in update_data.items():
         setattr(account, key, value)
@@ -392,6 +427,8 @@ def get_finance_summary(db: Session = Depends(database.get_db), current_user: mo
             "credit_limit": acc.credit_limit,
             "salary_amount": acc.salary_amount,
             "salary_account_id": acc.salary_account_id,
+            "interest_rate": acc.interest_rate,
+            "maturity_date": acc.maturity_date,
             "balance": acc_inflows - acc_outflows,
             "total_income_given": sum(t.amount for t in to_acc_txs if t.type == 'income')
         })
@@ -455,6 +492,7 @@ def get_finance_summary(db: Session = Depends(database.get_db), current_user: mo
         "total_lent": total_lent,
         "total_owed_to_me": total_owed_to_me,
         "total_i_owe": total_i_owe,
+        "credit_debt": credit_debt,
         "accounts": account_balances,
         "monthly": monthly_list,
         "daily": daily_list,

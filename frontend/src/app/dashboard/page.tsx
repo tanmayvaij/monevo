@@ -12,6 +12,7 @@ import { RepayLoanDialog } from "@/components/RepayLoanDialog";
 import { AddSalaryDialog } from "@/components/AddSalaryDialog";
 import { PayCreditBillDialog } from "@/components/PayCreditBillDialog";
 import { ConfirmDeleteDialog } from "@/components/ConfirmDeleteDialog";
+import { AccountDialog } from "@/components/AccountDialog";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { ArrowDownRight, ArrowUpRight, ArrowRight, DollarSign, Trash2, Wallet, BarChart2, LineChart as LineChartIcon, CheckSquare, Calendar, TrendingUp, Download, Landmark, CreditCard, Users, Briefcase } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -312,6 +313,11 @@ export default function DashboardPage() {
                 mutate('/finance/summary');
                 mutate('/accounts');
               }} />
+          <AccountDialog mode="add" onSuccess={() => {
+            mutate('/accounts');
+            mutate('/finance/summary');
+            mutate('/recurring');
+          }} accounts={summary?.accounts || []} />
         </div>
       </div>
       
@@ -332,6 +338,11 @@ export default function DashboardPage() {
           </CardHeader>
           <CardContent>
             <div className="text-2xl font-bold">{formatCurrency(summary.liquid_balance)}</div>
+            {summary.credit_debt < 0 && (
+              <p className="text-xs text-muted-foreground mt-1">
+                Safe to spend: <span className="font-medium text-foreground">{formatCurrency(summary.liquid_balance + summary.credit_debt)}</span> (after CC bills)
+              </p>
+            )}
           </CardContent>
         </Card>
         <Card>
@@ -378,8 +389,11 @@ export default function DashboardPage() {
                       <CardTitle className="text-sm font-medium truncate pr-2" title={acc.name}>
                         {acc.name}
                       </CardTitle>
-                      {acc.type === 'bank' && <Landmark className="h-4 w-4 text-emerald-500 shrink-0" />}
-                      {acc.type === 'cash' && <Wallet className="h-4 w-4 text-emerald-500 shrink-0" />}
+                      <div className="flex items-center gap-1">
+                        <AccountDialog mode="edit" account={acc} accounts={summary.accounts} onSuccess={() => { mutate('/accounts'); mutate('/finance/summary'); mutate('/recurring'); }} />
+                        {acc.type === 'bank' && <Landmark className="h-4 w-4 text-emerald-500 shrink-0" />}
+                        {acc.type === 'cash' && <Wallet className="h-4 w-4 text-emerald-500 shrink-0" />}
+                      </div>
                     </CardHeader>
                     <CardContent>
                       <div className="text-2xl font-bold">{formatCurrency(acc.balance)}</div>
@@ -405,7 +419,10 @@ export default function DashboardPage() {
                       <CardTitle className="text-sm font-medium truncate pr-2" title={acc.name}>
                         {acc.name}
                       </CardTitle>
-                      <CreditCard className="h-4 w-4 text-orange-500 shrink-0" />
+                      <div className="flex items-center gap-1">
+                        <AccountDialog mode="edit" account={acc} accounts={summary.accounts} onSuccess={() => { mutate('/accounts'); mutate('/finance/summary'); mutate('/recurring'); }} />
+                        <CreditCard className="h-4 w-4 text-orange-500 shrink-0" />
+                      </div>
                     </CardHeader>
                     <CardContent>
                       <div className="text-2xl font-bold text-orange-500">{formatCurrency(acc.balance)}</div>
@@ -447,24 +464,66 @@ export default function DashboardPage() {
               <h2 className="text-lg font-semibold tracking-tight mb-3 flex items-center gap-2">
                 <TrendingUp className="h-5 w-5 text-blue-500" /> Investments
               </h2>
-              <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
-                {summary.accounts.filter((a: any) => a.type === 'investment').map((acc: any) => (
-                  <Card key={acc.id} className="bg-secondary/20 hover:border-blue-500/30 transition-colors">
-                    <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                      <CardTitle className="text-sm font-medium truncate pr-2" title={acc.name}>
-                        {acc.name}
-                      </CardTitle>
-                      <TrendingUp className="h-4 w-4 text-blue-500 shrink-0" />
-                    </CardHeader>
-                    <CardContent>
-                      <div className="text-2xl font-bold text-blue-500">{formatCurrency(acc.balance)}</div>
-                      <p className="text-xs text-muted-foreground capitalize mt-1">
-                        {acc.asset_class || 'Investment'} Balance
-                      </p>
-                    </CardContent>
-                  </Card>
-                ))}
-              </div>
+              {Array.from(new Set(summary.accounts.filter((a: any) => a.type === 'investment').map((a: any) => a.asset_class || 'Other Investments'))).map((assetClass: any) => (
+                <div key={assetClass} className="mb-6 last:mb-0">
+                  <h3 className="text-sm font-medium text-muted-foreground mb-3 border-b border-border/40 pb-1">{assetClass}</h3>
+                  <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
+                    {summary.accounts.filter((a: any) => a.type === 'investment' && (a.asset_class || 'Other Investments') === assetClass).map((acc: any) => (
+                      <Card key={acc.id} className="bg-secondary/20 hover:border-blue-500/30 transition-colors">
+                        <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+                          <CardTitle className="text-sm font-medium truncate pr-2" title={acc.name}>
+                            {acc.name}
+                          </CardTitle>
+                          <div className="flex items-center gap-1">
+                            <AccountDialog mode="edit" account={acc} accounts={summary.accounts} onSuccess={() => { mutate('/accounts'); mutate('/finance/summary'); mutate('/recurring'); }} />
+                            <TrendingUp className="h-4 w-4 text-blue-500 shrink-0" />
+                          </div>
+                        </CardHeader>
+                        <CardContent>
+                          <div className="text-2xl font-bold text-blue-500">{formatCurrency(acc.balance)}</div>
+                          <p className="text-xs text-muted-foreground capitalize mt-1">
+                            {acc.asset_subclass || 'Balance'}
+                          </p>
+                          
+                          {acc.asset_subclass === 'FD' && (acc.interest_rate || acc.maturity_date) && (
+                            <div className="mt-3 text-xs text-muted-foreground bg-secondary/30 p-2 rounded-md">
+                              {acc.interest_rate && (
+                                <div className="flex justify-between mb-1">
+                                  <span>Interest Rate:</span>
+                                  <span className="font-semibold text-emerald-500">{acc.interest_rate}% p.a.</span>
+                                </div>
+                              )}
+                              {acc.maturity_date && (
+                                <div className="flex justify-between">
+                                  <span>Maturity:</span>
+                                  <span className="font-medium text-foreground">{format(new Date(acc.maturity_date), 'MMM d, yyyy')}</span>
+                                </div>
+                              )}
+                            </div>
+                          )}
+                          
+                          {(() => {
+                            const sip = recurring.find((r: any) => r.to_account_id === acc.id && r.is_active && r.type === 'investment');
+                            if (!sip) return null;
+                            
+                            const sipDay = new Date(sip.next_run_date).getDate();
+                            const suffix = (sipDay % 10 == 1 && sipDay % 100 != 11) ? "st" : (sipDay % 10 == 2 && sipDay % 100 != 12) ? "nd" : (sipDay % 10 == 3 && sipDay % 100 != 13) ? "rd" : "th";
+                            
+                            return (
+                              <div className="mt-3 inline-flex items-center rounded-md border px-2.5 py-0.5 text-xs font-semibold bg-secondary text-secondary-foreground">
+                                SIP: {formatCurrency(sip.amount)} / mo 
+                                <span className="ml-1 text-muted-foreground font-normal">
+                                  (on {sipDay}{suffix})
+                                </span>
+                              </div>
+                            );
+                          })()}
+                        </CardContent>
+                      </Card>
+                    ))}
+                  </div>
+                </div>
+              ))}
             </div>
           )}
 
@@ -480,7 +539,10 @@ export default function DashboardPage() {
                       <CardTitle className="text-sm font-medium truncate pr-2" title={acc.name}>
                         {acc.name}
                       </CardTitle>
-                      <Users className="h-4 w-4 text-orange-500 shrink-0" />
+                      <div className="flex items-center gap-1">
+                        <AccountDialog mode="edit" account={acc} accounts={summary.accounts} onSuccess={() => { mutate('/accounts'); mutate('/finance/summary'); mutate('/recurring'); }} />
+                        <Users className="h-4 w-4 text-orange-500 shrink-0" />
+                      </div>
                     </CardHeader>
                     <CardContent>
                       <div className="text-2xl font-bold text-orange-500">{formatCurrency(acc.balance)}</div>
@@ -517,7 +579,10 @@ export default function DashboardPage() {
                       <CardTitle className="text-sm font-medium truncate pr-2" title={acc.name}>
                         {acc.name}
                       </CardTitle>
-                      <Briefcase className="h-4 w-4 text-emerald-500 shrink-0" />
+                      <div className="flex items-center gap-1">
+                        <AccountDialog mode="edit" account={acc} accounts={summary.accounts} onSuccess={() => { mutate('/accounts'); mutate('/finance/summary'); mutate('/recurring'); }} />
+                        <Briefcase className="h-4 w-4 text-emerald-500 shrink-0" />
+                      </div>
                     </CardHeader>
                     <CardContent>
                       <div className="text-2xl font-bold text-emerald-500">{formatCurrency(acc.total_income_given || 0)}</div>

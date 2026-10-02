@@ -25,7 +25,6 @@ const itemGroups = [
     label: "Finance",
     items: [
       { title: "Overview", url: "/dashboard", icon: Home },
-      { title: "Accounts", url: "/dashboard/accounts", icon: Wallet },
     ]
   },
   {

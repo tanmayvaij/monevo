@@ -19,6 +19,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
         setUser(response.data);
       } catch (error) {
         localStorage.removeItem("access_token");
+        localStorage.removeItem("refresh_token");
         router.push("/login");
       }
     };
@@ -27,6 +28,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
 
   const handleLogout = () => {
     localStorage.removeItem("access_token");
+    localStorage.removeItem("refresh_token");
     router.push("/login");
   };
 

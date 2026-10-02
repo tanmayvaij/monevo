@@ -33,6 +33,7 @@ export default function RegisterPage() {
         headers: { "Content-Type": "application/x-www-form-urlencoded" },
       });
       localStorage.setItem("access_token", response.data.access_token);
+      localStorage.setItem("refresh_token", response.data.refresh_token);
 
       router.push("/dashboard");
     } catch (err: any) {
