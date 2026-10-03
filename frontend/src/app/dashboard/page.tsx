@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, useCallback, useMemo } from "react";
+import React, { useEffect, useState, useCallback, useMemo } from "react";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -18,6 +18,7 @@ import { ArrowDownRight, ArrowUpRight, ArrowRight, DollarSign, Trash2, Wallet, B
 import { Button } from "@/components/ui/button";
 import { format, isSameDay } from "date-fns";
 import api from "@/lib/api";
+import { getAccountLogo } from "@/lib/utils";
 import useSWR, { mutate } from "swr";
 import fetcher from "@/lib/fetcher";
 import { BarChart, Bar, AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer, PieChart, Pie, Cell, LabelList } from "recharts";
@@ -29,6 +30,15 @@ export default function DashboardPage() {
   const { data: accounts = [], isLoading: loadingAccounts } = useSWR('/accounts', fetcher);
   const { data: recurring = [], isLoading: loadingRecurring } = useSWR('/recurring', fetcher);
   
+  const totalDebt = useMemo(() => {
+    return summary?.accounts?.reduce((sum: number, acc: any) => {
+      if ((acc.type === 'loan' || acc.type === 'borrower') && acc.balance < 0) {
+        return sum + Math.abs(acc.balance);
+      }
+      return sum;
+    }, 0) || 0;
+  }, [summary]);
+
   const [selectedAccount, setSelectedAccount] = useState<string>("");
   const [selectedMonth, setSelectedMonth] = useState<string>(`${new Date().getFullYear()}-${String(new Date().getMonth() + 1).padStart(2, '0')}`);
   const [activeTab, setActiveTab] = useState("expense");
@@ -58,10 +68,12 @@ export default function DashboardPage() {
   }, [summary, availableMonths]);
 
   useEffect(() => {
-    if (accounts.length > 0 && selectedAccount === "") {
-      const nonInvestment = accounts.filter((a: any) => a.type !== 'investment');
-      if (nonInvestment.length > 0) {
-        setSelectedAccount(nonInvestment[0].id.toString());
+    if (accounts.length > 0 && !selectedAccount) {
+      const icici = accounts.find((a: any) => a.name.toLowerCase().includes('icici'));
+      if (icici) {
+        setSelectedAccount(icici.id.toString());
+      } else {
+        setSelectedAccount(accounts[0].id.toString());
       }
     }
   }, [accounts, selectedAccount]);
@@ -152,7 +164,7 @@ export default function DashboardPage() {
       if (tx.to_account_id) {
         if (['income', 'reimbursement_received', 'loan_repaid', 'opening_balance', 'transfer'].includes(tx.type)) {
           companyCumulative[tx.to_account_id] += tx.amount;
-        } else if (['reimbursable_expense', 'loan_given', 'initial_loan_given'].includes(tx.type)) {
+        } else if (['reimbursable_expense', 'loan_given', 'initial_loan_given', 'initial_receivable'].includes(tx.type)) {
           companyCumulative[tx.to_account_id] -= tx.amount;
         }
       }
@@ -173,13 +185,13 @@ export default function DashboardPage() {
         return b.id - a.id; // Fallback to ID for same-day transactions
       });
     
-    if (!selectedAccount) return [];
     return displayList.filter(tx => {
-      const isAccountMatch = tx.account_id === parseInt(selectedAccount) || tx.to_account_id === parseInt(selectedAccount);
       const isMonthMatch = tx.date.startsWith(selectedMonth);
-      return isAccountMatch && isMonthMatch;
+      if (!isMonthMatch) return false;
+      if (!selectedAccount) return false;
+      return tx.account_id === parseInt(selectedAccount) || tx.to_account_id === parseInt(selectedAccount);
     });
-  }, [transactions, selectedAccount, selectedMonth]);
+  }, [transactions, selectedMonth, selectedAccount]);
 
   const allExpensesForMonth = useMemo(() => {
     if (!transactions) return [];
@@ -194,6 +206,54 @@ export default function DashboardPage() {
       return b.id - a.id;
     });
   }, [transactions, selectedMonth]);
+
+  const liquidBalanceChartData = useMemo(() => {
+    if (!summary?.balance_history || !summary?.accounts || !transactions) return [];
+    
+    const savingsAccounts = summary.accounts.filter((a: any) => ['savings', 'cash'].includes(a.type));
+    
+    const sortedTxs = [...transactions].sort((a: any, b: any) => {
+      const dateDiff = new Date(a.date).getTime() - new Date(b.date).getTime();
+      if (dateDiff !== 0) return dateDiff;
+      return a.id - b.id;
+    });
+    
+    const balances: Record<number, number> = {};
+    let txIndex = 0;
+    
+    return summary.balance_history.map((day: any) => {
+      const dayEnd = new Date(day.date);
+      dayEnd.setHours(23, 59, 59, 999);
+      
+      while (txIndex < sortedTxs.length) {
+        const tx = sortedTxs[txIndex];
+        const txDate = new Date(tx.date);
+        if (txDate > dayEnd) break;
+        
+        if (['income', 'opening_balance', 'investment_withdrawn', 'loan_repaid', 'initial_investment', 'initial_loan_given', 'reimbursement_received', 'initial_receivable'].includes(tx.type)) {
+          if (tx.account_id) balances[tx.account_id] = (balances[tx.account_id] || 0) + tx.amount;
+        } else if (['expense', 'investment', 'loan_given', 'reimbursable_expense', 'transfer'].includes(tx.type)) {
+          if (tx.account_id) balances[tx.account_id] = (balances[tx.account_id] || 0) - tx.amount;
+        }
+        
+        if (['transfer', 'investment', 'loan_given', 'reimbursable_expense', 'initial_receivable', 'initial_loan_given'].includes(tx.type)) {
+          if (tx.to_account_id) balances[tx.to_account_id] = (balances[tx.to_account_id] || 0) + tx.amount;
+        }
+        if (['loan_repaid', 'reimbursement_received', 'investment_withdrawn'].includes(tx.type)) {
+          if (tx.to_account_id) balances[tx.to_account_id] = (balances[tx.to_account_id] || 0) - tx.amount;
+        }
+        
+        txIndex++;
+      }
+      
+      const dataPoint: any = { date: day.date, balance: day.balance };
+      savingsAccounts.forEach((acc: any) => {
+        dataPoint[acc.name] = balances[acc.id] || 0;
+      });
+      
+      return dataPoint;
+    });
+  }, [summary, transactions]);
 
   if (loading) return <div className="p-8">Loading dashboard...</div>;
 
@@ -284,908 +344,471 @@ export default function DashboardPage() {
     URL.revokeObjectURL(url);
   };
 
+
+  const CustomTooltip = ({ active, payload, label, showBreakdown = true }: any) => {
+    if (active && payload && payload.length) {
+      const data = payload[0].payload;
+      return (
+        <div style={{ backgroundColor: '#1c2126', border: '1px solid #2a3035', borderRadius: '8px', padding: '12px', color: '#fff', boxShadow: '0 4px 16px rgba(0,0,0,0.3)', minWidth: '180px' }}>
+          <div style={{ margin: '0 0 10px 0', fontSize: '11px', color: '#8d9590', fontWeight: 600 }}>
+            {(() => { try { return format(new Date(label), 'MMM d, yyyy'); } catch(e) { return label; } })()}
+          </div>
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr auto', gap: '6px 16px', fontSize: '11px' }}>
+            {Object.entries(data)
+              .filter(([k]) => k !== 'date' && k !== 'id')
+              .filter(([k]) => {
+                const lowerK = k.toLowerCase();
+                const isNetWorth = lowerK.includes('net') && lowerK.includes('worth');
+                const isTotalBalance = lowerK === 'balance' || lowerK === 'liquid_balance' || lowerK === 'liquid';
+                const isInvested = lowerK.includes('invest');
+                const isOwedToMe = lowerK.includes('to_me') || lowerK.includes('tome') || lowerK === 'owed';
+                const isYouOwe = lowerK.includes('i_owe') || lowerK.includes('you_owe') || lowerK.includes('by_me');
+                
+                const isAggregate = isNetWorth || isTotalBalance || isInvested || isOwedToMe || isYouOwe;
+                
+                if (!showBreakdown) {
+                  // Liquid Balance Trend: hide non-liquid aggregates. Shows Total Balance AND individual savings accounts.
+                  return !isNetWorth && !isInvested && !isOwedToMe && !isYouOwe;
+                } else {
+                  // Net Worth Trend: only show high-level aggregates to keep it clean.
+                  return isAggregate;
+                }
+              })
+              .map(([k, v]) => {
+                const lowerK = k.toLowerCase();
+                const isNetWorth = lowerK.includes('net') && lowerK.includes('worth');
+                const isTotalBalance = lowerK === 'balance' || lowerK === 'liquid_balance' || lowerK === 'liquid';
+                const isInvested = lowerK.includes('invest');
+                const isOwedToMe = lowerK.includes('to_me') || lowerK.includes('tome') || lowerK === 'owed';
+                const isYouOwe = lowerK.includes('i_owe') || lowerK.includes('you_owe') || lowerK.includes('by_me');
+                
+                let label = k;
+                let color = '#a0a7b5';
+                
+                if (isNetWorth) { label = 'Net Worth'; color = '#3985f5'; }
+                else if (isTotalBalance) { label = 'Total Balance'; color = '#fff'; }
+                else if (isInvested) { label = 'Invested'; color = '#70a7ff'; }
+                else if (isOwedToMe) { label = 'Owed to you'; color = '#d99516'; }
+                else if (isYouOwe) { label = 'Debt'; color = '#f0444f'; }
+                else {
+                  label = k.replace(/_/g, ' ').replace(/\b\w/g, l => l.toUpperCase());
+                }
+
+                return (
+                  <React.Fragment key={k}>
+                    <span style={{ color: '#8d9590' }}>{label}</span>
+                    <span style={{ fontWeight: 600, color: color }}>{formatCurrency(Number(v) || 0)}</span>
+                  </React.Fragment>
+                );
+            })}
+          </div>
+        </div>
+      );
+    }
+    return null;
+  };
+
   return (
-    <div className="space-y-8">
-      <div className="flex items-center justify-between">
-        <h1 className="text-3xl font-bold tracking-tight">Overview</h1>
-        <div className="flex items-center gap-2">
-          <Select value={selectedMonth} onValueChange={(val) => { if (val) setSelectedMonth(val); }}>
-            <SelectTrigger className="w-[180px] h-10 border-emerald-900/50 bg-emerald-950/20 text-emerald-400">
-              <SelectValue placeholder="Select Month">
-                {selectedMonth ? format(new Date(parseInt(selectedMonth.split('-')[0]), parseInt(selectedMonth.split('-')[1]) - 1), 'MMMM yyyy') : "Select Month"}
-              </SelectValue>
-            </SelectTrigger>
-            <SelectContent>
-              {availableMonths.map((m: string) => (
-                <SelectItem key={m} value={m}>
-                  {format(new Date(parseInt(m.split('-')[0]), parseInt(m.split('-')[1]) - 1), 'MMMM yyyy')}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
+    <>
+      <div className="top">
+        <div>
+          <div className="greeting"><span className="sun">☀️</span>Good morning{user?.name ? `, ${user.name}` : ''}</div>
+          <h1>Here's your financial overview</h1>
+          <div className="date">{selectedMonth ? format(new Date(selectedMonth + '-01'), 'MMM yyyy') : "Select Month"}</div>
+        </div>
+        <div className="actions">
+          <select 
+            className="select" 
+            value={selectedMonth}
+            onChange={(e) => setSelectedMonth(e.target.value)}
+            style={{ cursor: 'pointer', outline: 'none', appearance: 'none', paddingRight: '14px' }}
+          >
+            {availableMonths.map(m => (
+              <option key={m} value={m}>{format(new Date(m + '-01'), 'MMM yyyy')}</option>
+            ))}
+          </select>
           <TransferDialog onTransfer={() => {
                 mutate('/transactions');
                 mutate('/finance/summary');
                 mutate('/accounts');
-              }} />
+              }}>
+            <Button variant="outline" className="gap-2 h-9" style={{ fontSize: '10px' }}>⇄ Transfer</Button>
+          </TransferDialog>
           <AddTransactionDialog onAdd={() => {
                 mutate('/transactions');
                 mutate('/finance/summary');
                 mutate('/accounts');
-              }} />
-          <AccountDialog mode="add" onSuccess={() => {
-            mutate('/accounts');
-            mutate('/finance/summary');
-            mutate('/recurring');
-          }} accounts={summary?.accounts || []} />
+              }}>
+            <Button className="primary text-[#10130f] border-0 hover:brightness-110 gap-2 h-9 text-[10px]">⊕ Add Transaction</Button>
+          </AddTransactionDialog>
         </div>
       </div>
-      
-      <div className="grid gap-4 md:grid-cols-3 lg:grid-cols-5">
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between pb-2">
-            <CardTitle className="text-sm font-medium text-muted-foreground">Net Worth</CardTitle>
-            <DollarSign className="w-4 h-4 text-muted-foreground" />
-          </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-bold">{formatCurrency(summary.net_worth)}</div>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between pb-2">
-            <CardTitle className="text-sm font-medium text-muted-foreground">Liquid Balance</CardTitle>
-            <ArrowUpRight className="w-4 h-4 text-emerald-500" />
-          </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-bold">{formatCurrency(summary.liquid_balance)}</div>
-            {summary.credit_debt < 0 && (
-              <p className="text-xs text-muted-foreground mt-1">
-                Safe to spend: <span className="font-medium text-foreground">{formatCurrency(summary.liquid_balance + summary.credit_debt)}</span> (after CC bills)
-              </p>
-            )}
-          </CardContent>
-        </Card>
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between pb-2">
-            <CardTitle className="text-sm font-medium text-muted-foreground">Total Invested</CardTitle>
-            <ArrowUpRight className="w-4 h-4 text-blue-500" />
-          </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-bold text-blue-500">{formatCurrency(summary.total_invested)}</div>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between pb-2">
-            <CardTitle className="text-sm font-medium text-muted-foreground">Owed to you</CardTitle>
-            <ArrowUpRight className="w-4 h-4 text-emerald-500" />
-          </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-bold text-emerald-500">{formatCurrency(summary.total_owed_to_me)}</div>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between pb-2">
-            <CardTitle className="text-sm font-medium text-muted-foreground">You owe</CardTitle>
-            <ArrowDownRight className="w-4 h-4 text-red-500" />
-          </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-bold text-red-500">{formatCurrency(summary.total_i_owe)}</div>
-          </CardContent>
-        </Card>
-      </div>
 
-      {/* Accounts Row */}
-      {summary.accounts && summary.accounts.length > 0 && (
-        <div className="mb-8 space-y-6">
-          {summary.accounts.some((a: any) => ['bank', 'cash'].includes(a.type)) && (
-            <div>
-              <h2 className="text-lg font-semibold tracking-tight mb-3 flex items-center gap-2">
-                <Landmark className="h-5 w-5 text-emerald-500" /> Bank & Wallets
-              </h2>
-              <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
-                {summary.accounts.filter((a: any) => ['bank', 'cash'].includes(a.type)).map((acc: any) => (
-                  <Card key={acc.id} className="bg-secondary/20 hover:border-primary/30 transition-colors">
-                    <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                      <CardTitle className="text-sm font-medium truncate pr-2" title={acc.name}>
-                        {acc.name}
-                      </CardTitle>
-                      <div className="flex items-center gap-1">
-                        <AccountDialog mode="edit" account={acc} accounts={summary.accounts} onSuccess={() => { mutate('/accounts'); mutate('/finance/summary'); mutate('/recurring'); }} />
-                        {acc.type === 'bank' && <Landmark className="h-4 w-4 text-emerald-500 shrink-0" />}
-                        {acc.type === 'cash' && <Wallet className="h-4 w-4 text-emerald-500 shrink-0" />}
-                      </div>
-                    </CardHeader>
-                    <CardContent>
-                      <div className="text-2xl font-bold">{formatCurrency(acc.balance)}</div>
-                      <p className="text-xs text-muted-foreground capitalize mt-1">
-                        {acc.type} Balance
-                      </p>
-                    </CardContent>
-                  </Card>
-                ))}
-              </div>
-            </div>
-          )}
+      <section className="summary">
+        <div className="card stat"><div className="stathead"><div className="staticon" style={{background:'#e8f1ff', color:'#3985f5'}}>⌁</div>Net Worth <span style={{marginLeft:'auto'}}>›</span></div><div className="statvalue">{formatCurrency(summary.net_worth)}</div><div className="delta"></div></div>
+        <div className="card stat"><div className="stathead"><div className="staticon">▣</div>Total Balance <span style={{marginLeft:'auto'}}>›</span></div><div className="statvalue">{formatCurrency(summary.liquid_balance)}</div><div className="delta"></div></div>
+        <div className="card stat"><div className="stathead"><div className="staticon" style={{background:'#e7f0ff', color:'#3985f5'}}>▥</div>Total Invested <span style={{marginLeft:'auto'}}>›</span></div><div className="statvalue">{formatCurrency(summary.total_invested)}</div><div className="delta"></div></div>
+        <div className="card stat"><div className="stathead"><div className="staticon" style={{background:'#fff1d9', color:'#d99516'}}>♣</div>Owed to you <span style={{marginLeft:'auto'}}>›</span></div><div className="statvalue">{formatCurrency(summary.total_owed_to_me)}</div><div className="delta"></div></div>
+        <div className="card stat"><div className="stathead"><div className="staticon" style={{background:'#ffe9eb', color:'#f0444f'}}>▤</div>Debt <span style={{marginLeft:'auto'}}>›</span></div><div className="statvalue">{formatCurrency(totalDebt)}</div><div className="delta"></div></div>
+      </section>
 
-          {summary.accounts.some((a: any) => a.type === 'credit') && (
-            <div>
-              <h2 className="text-lg font-semibold tracking-tight mb-3 flex items-center gap-2">
-                <CreditCard className="h-5 w-5 text-orange-500" /> Credit Cards & Pay Later
-              </h2>
-              <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
-                {summary.accounts.filter((a: any) => a.type === 'credit').map((acc: any) => (
-                  <Card key={acc.id} className="bg-secondary/20 hover:border-orange-500/30 transition-colors">
-                    <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                      <CardTitle className="text-sm font-medium truncate pr-2" title={acc.name}>
-                        {acc.name}
-                      </CardTitle>
-                      <div className="flex items-center gap-1">
-                        <AccountDialog mode="edit" account={acc} accounts={summary.accounts} onSuccess={() => { mutate('/accounts'); mutate('/finance/summary'); mutate('/recurring'); }} />
-                        <CreditCard className="h-4 w-4 text-orange-500 shrink-0" />
-                      </div>
-                    </CardHeader>
-                    <CardContent>
-                      <div className="text-2xl font-bold text-orange-500">{formatCurrency(acc.balance)}</div>
-                      <p className="text-xs text-muted-foreground mt-1">
-                        Outstanding Balance
-                      </p>
-                      {acc.credit_limit ? (
-                        <div className="mt-3 text-xs text-muted-foreground bg-secondary/30 p-2 rounded-md">
-                          <div className="flex justify-between mb-1">
-                            <span>Available:</span>
-                            <span className="font-semibold text-foreground">{formatCurrency(acc.credit_limit + acc.balance)}</span>
-                          </div>
-                          <div className="flex justify-between">
-                            <span>Limit:</span>
-                            <span>{formatCurrency(acc.credit_limit)}</span>
-                          </div>
-                        </div>
-                      ) : null}
-                      
-                      {acc.balance < 0 && (
-                        <PayCreditBillDialog 
-                          creditAccount={acc} 
-                          onPay={() => {
-                            mutate('/accounts');
-                            mutate('/finance/summary');
-                            mutate('/transactions');
-                          }} 
-                        />
-                      )}
-                    </CardContent>
-                  </Card>
-                ))}
-              </div>
-            </div>
-          )}
-          
-          {summary.accounts.some((a: any) => a.type === 'investment') && (
-            <div>
-              <h2 className="text-lg font-semibold tracking-tight mb-3 flex items-center gap-2">
-                <TrendingUp className="h-5 w-5 text-blue-500" /> Investments
-              </h2>
-              {Array.from(new Set(summary.accounts.filter((a: any) => a.type === 'investment').map((a: any) => a.asset_class || 'Other Investments'))).map((assetClass: any) => (
-                <div key={assetClass} className="mb-6 last:mb-0">
-                  <h3 className="text-sm font-medium text-muted-foreground mb-3 border-b border-border/40 pb-1">{assetClass}</h3>
-                  <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
-                    {summary.accounts.filter((a: any) => a.type === 'investment' && (a.asset_class || 'Other Investments') === assetClass).map((acc: any) => (
-                      <Card key={acc.id} className="bg-secondary/20 hover:border-blue-500/30 transition-colors">
-                        <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                          <CardTitle className="text-sm font-medium truncate pr-2" title={acc.name}>
-                            {acc.name}
-                          </CardTitle>
-                          <div className="flex items-center gap-1">
-                            <AccountDialog mode="edit" account={acc} accounts={summary.accounts} onSuccess={() => { mutate('/accounts'); mutate('/finance/summary'); mutate('/recurring'); }} />
-                            <TrendingUp className="h-4 w-4 text-blue-500 shrink-0" />
-                          </div>
-                        </CardHeader>
-                        <CardContent>
-                          <div className="text-2xl font-bold text-blue-500">{formatCurrency(acc.balance)}</div>
-                          <p className="text-xs text-muted-foreground capitalize mt-1">
-                            {acc.asset_subclass || 'Balance'}
-                          </p>
-                          
-                          {acc.asset_subclass === 'FD' && (acc.interest_rate || acc.maturity_date) && (
-                            <div className="mt-3 text-xs text-muted-foreground bg-secondary/30 p-2 rounded-md">
-                              {acc.interest_rate && (
-                                <div className="flex justify-between mb-1">
-                                  <span>Interest Rate:</span>
-                                  <span className="font-semibold text-emerald-500">{acc.interest_rate}% p.a.</span>
-                                </div>
-                              )}
-                              {acc.maturity_date && (
-                                <div className="flex justify-between">
-                                  <span>Maturity:</span>
-                                  <span className="font-medium text-foreground">{format(new Date(acc.maturity_date), 'MMM d, yyyy')}</span>
-                                </div>
-                              )}
-                            </div>
-                          )}
-                          
-                          {(() => {
-                            const sip = recurring.find((r: any) => r.to_account_id === acc.id && r.is_active && r.type === 'investment');
-                            if (!sip) return null;
-                            
-                            const sipDay = new Date(sip.next_run_date).getDate();
-                            const suffix = (sipDay % 10 == 1 && sipDay % 100 != 11) ? "st" : (sipDay % 10 == 2 && sipDay % 100 != 12) ? "nd" : (sipDay % 10 == 3 && sipDay % 100 != 13) ? "rd" : "th";
-                            
-                            return (
-                              <div className="mt-3 inline-flex items-center rounded-md border px-2.5 py-0.5 text-xs font-semibold bg-secondary text-secondary-foreground">
-                                SIP: {formatCurrency(sip.amount)} / mo 
-                                <span className="ml-1 text-muted-foreground font-normal">
-                                  (on {sipDay}{suffix})
-                                </span>
-                              </div>
-                            );
-                          })()}
-                        </CardContent>
-                      </Card>
-                    ))}
+      <section className="card accounts">
+        <div className="sectionhead">
+          <div className="sectitle"><span className="sectionicon">▥</span>All Accounts <span className="pill">Total Balance: {formatCurrency(summary.liquid_balance)}</span></div>
+          <div className="filters">
+            <button className="filter active">All ({summary.accounts?.length || 0})</button>
+            <AccountDialog mode="add" onSuccess={() => {
+              mutate('/accounts');
+              mutate('/finance/summary');
+              mutate('/recurring');
+            }} accounts={summary?.accounts || []}>
+              <span className="manage cursor-pointer inline-block">＋ Manage Accounts ›</span>
+            </AccountDialog>
+          </div>
+        </div>
+        <div className="accountcols" style={{ gridTemplateColumns: 'repeat(4, 1fr)' }}>
+          <div style={{ gridColumn: 'span 1' }}>
+            <div className="subhead"><span className="subicon">▥</span>Bank Accounts</div>
+            <div className="accountlist">
+              {summary.accounts?.filter((a: any) => ['savings', 'cash'].includes(a.type)).map((acc: any) => (
+                <AccountDialog key={acc.id} mode="edit" account={acc} accounts={summary?.accounts || []} recurring={recurring} onSuccess={() => { mutate('/accounts'); mutate('/finance/summary'); mutate('/recurring'); }}>
+                  <div className="account" style={{cursor: 'pointer'}}>
+                    <div className={`accountlogo ${getAccountLogo(acc.name) ? 'has-logo' : ''}`} style={getAccountLogo(acc.name) ? undefined : {background:'#fff0ee', color:'#d31e25'}}>
+                      {getAccountLogo(acc.name) ? <img src={getAccountLogo(acc.name)!} alt="" style={{width:'100%',height:'100%',objectFit:'contain'}} /> : '●'}
+                    </div>
+                    <div><div className="accountname">{acc.name}</div><div className="accounttype">{acc.type} Account</div></div>
+                    <div className="accountamount">{formatCurrency(acc.balance)} ›</div>
                   </div>
-                </div>
+                </AccountDialog>
               ))}
             </div>
-          )}
-
-          {summary.accounts.some((a: any) => a.type === 'borrower') && (
-            <div>
-              <h2 className="text-lg font-semibold tracking-tight mb-3 flex items-center gap-2">
-                <Users className="h-5 w-5 text-orange-500" /> Friends
-              </h2>
-              <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
-                {summary.accounts.filter((a: any) => a.type === 'borrower').map((acc: any) => (
-                  <Card key={acc.id} className="bg-secondary/20 hover:border-orange-500/30 transition-colors">
-                    <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                      <CardTitle className="text-sm font-medium truncate pr-2" title={acc.name}>
-                        {acc.name}
-                      </CardTitle>
-                      <div className="flex items-center gap-1">
-                        <AccountDialog mode="edit" account={acc} accounts={summary.accounts} onSuccess={() => { mutate('/accounts'); mutate('/finance/summary'); mutate('/recurring'); }} />
-                        <Users className="h-4 w-4 text-orange-500 shrink-0" />
-                      </div>
-                    </CardHeader>
-                    <CardContent>
-                      <div className="text-2xl font-bold text-orange-500">{formatCurrency(acc.balance)}</div>
-                      <p className="text-xs text-muted-foreground capitalize mt-1">
-                        Settlement Balance
-                      </p>
-                      <div className="mt-2">
-                        {acc.balance !== 0 && (
-                          <RepayLoanDialog 
-                            borrowerAccount={acc} 
-                            onRepay={() => {
-                              mutate('/finance/summary');
-                              mutate('/transactions');
-                            }} 
-                          />
-                        )}
-                      </div>
-                    </CardContent>
-                  </Card>
-                ))}
-              </div>
+          </div>
+          <div style={{ gridColumn: 'span 1' }}>
+            <div className="subhead"><span style={{color:'#e99b13'}}>▤</span>Credit Cards & Pay Later</div>
+            <div className="accountlist">
+              {summary.accounts?.filter((a: any) => a.type === 'loan').map((acc: any) => (
+                <AccountDialog key={acc.id} mode="edit" account={acc} accounts={summary?.accounts || []} recurring={recurring} onSuccess={() => { mutate('/accounts'); mutate('/finance/summary'); mutate('/recurring'); }}>
+                  <div className="account" style={{cursor: 'pointer'}}>
+                    <div className={`accountlogo ${getAccountLogo(acc.name) ? 'has-logo' : ''}`}>
+                      {getAccountLogo(acc.name) ? <img src={getAccountLogo(acc.name)!} alt="" style={{width:'100%',height:'100%',objectFit:'contain'}} /> : '●'}
+                    </div>
+                    <div><div className="accountname">{acc.name}</div><div className="accounttype">Outstanding</div></div>
+                    <div className="accountamount text-orange-500">{formatCurrency(Math.abs(acc.balance))} {acc.credit_limit && <div className="accountlimit">{formatCurrency(acc.credit_limit)} limit</div>}</div>
+                    <span>›</span>
+                  </div>
+                </AccountDialog>
+              ))}
             </div>
-          )}
-
-          {summary.accounts.some((a: any) => a.type === 'company') && (
-            <div>
-              <h2 className="text-lg font-semibold tracking-tight mb-3 flex items-center gap-2">
-                <Briefcase className="h-5 w-5 text-emerald-500" /> Companies
-              </h2>
-              <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
-                {summary.accounts.filter((a: any) => a.type === 'company').map((acc: any) => (
-                  <Card key={acc.id} className="bg-secondary/20 hover:border-emerald-500/30 transition-colors">
-                    <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                      <CardTitle className="text-sm font-medium truncate pr-2" title={acc.name}>
-                        {acc.name}
-                      </CardTitle>
-                      <div className="flex items-center gap-1">
-                        <AccountDialog mode="edit" account={acc} accounts={summary.accounts} onSuccess={() => { mutate('/accounts'); mutate('/finance/summary'); mutate('/recurring'); }} />
-                        <Briefcase className="h-4 w-4 text-emerald-500 shrink-0" />
-                      </div>
-                    </CardHeader>
-                    <CardContent>
-                      <div className="text-2xl font-bold text-emerald-500">{formatCurrency(acc.total_income_given || 0)}</div>
-                      <p className="text-xs text-muted-foreground mt-1">
-                        Total Received
-                      </p>
-                      <div className="mt-2">
-                        <AddSalaryDialog 
-                          companyAccount={acc} 
-                          accounts={summary.accounts} 
-                          onAdd={() => {
-                            mutate('/finance/summary');
-                            mutate('/transactions');
-                          }} 
-                        />
-                      </div>
-                    </CardContent>
-                  </Card>
-                ))}
-              </div>
+          </div>
+          <div style={{ gridColumn: 'span 2' }}>
+            <div className="subhead"><span style={{color:'#4187f4'}}>⌁</span>Investments</div>
+            <div className="accountcols" style={{gridTemplateColumns:'1fr 1fr', gap:'7px', marginTop:0}}>
+              {summary.accounts?.filter((a: any) => a.type === 'investment').map((acc: any) => (
+                <AccountDialog key={acc.id} mode="edit" account={acc} accounts={summary?.accounts || []} recurring={recurring} onSuccess={() => { mutate('/accounts'); mutate('/finance/summary'); mutate('/recurring'); }}>
+                  <div className="account" style={{cursor: 'pointer'}}>
+                    <div className={`accountlogo ${getAccountLogo(acc.name) ? 'has-logo' : ''}`} style={getAccountLogo(acc.name) ? undefined : {background:'#e9efff', color:'#3c76e8'}}>
+                      {getAccountLogo(acc.name) ? <img src={getAccountLogo(acc.name)!} alt="" style={{width:'100%',height:'100%',objectFit:'contain'}} /> : '●'}
+                    </div>
+                    <div><div className="accountname">{acc.name}</div><div className="accounttype">{acc.asset_subclass || 'Investment'}</div></div>
+                    <div className="accountamount">{formatCurrency(acc.balance)} ›</div>
+                  </div>
+                </AccountDialog>
+              ))}
             </div>
-          )}
+          </div>
+          <div style={{ gridColumn: 'span 2' }}>
+            <div className="subhead"><span style={{color:'#f44174'}}>⚇</span>Friends</div>
+            <div className="accountcols" style={{gridTemplateColumns:'1fr 1fr', gap:'7px', marginTop:0}}>
+              {summary.accounts?.filter((a: any) => a.type === 'borrower').map((acc: any) => (
+                <AccountDialog key={acc.id} mode="edit" account={acc} accounts={summary?.accounts || []} recurring={recurring} onSuccess={() => { mutate('/accounts'); mutate('/finance/summary'); mutate('/recurring'); }}>
+                  <div className="account" style={{cursor: 'pointer'}}>
+                    <div className="accountlogo" style={{background:'#fce8ef', color:'#f44174'}}>●</div>
+                    <div><div className="accountname">{acc.name}</div><div className="accounttype">Borrower</div></div>
+                    <div className={`accountamount ${acc.balance < 0 ? 'text-red-500' : 'text-green-500'}`}>{formatCurrency(Math.abs(acc.balance))} {acc.balance < 0 ? 'Owed' : ''} ›</div>
+                  </div>
+                </AccountDialog>
+              ))}
+            </div>
+          </div>
+          <div style={{ gridColumn: 'span 2' }}>
+            <div className="subhead"><span style={{color:'#8b5cf6'}}>🏢</span>Companies</div>
+            <div className="accountcols" style={{gridTemplateColumns:'1fr 1fr', gap:'7px', marginTop:0}}>
+              {summary.accounts?.filter((a: any) => a.type === 'company').map((acc: any) => {
+                const totalReceived = transactions.reduce((sum: number, tx: any) => {
+                  if (tx.to_account_id === acc.id && tx.type === 'income') {
+                    return sum + tx.amount;
+                  }
+                  return sum;
+                }, 0);
+                
+                return (
+                  <AccountDialog key={acc.id} mode="edit" account={acc} accounts={summary?.accounts || []} recurring={recurring} onSuccess={() => { mutate('/accounts'); mutate('/finance/summary'); mutate('/recurring'); }}>
+                    <div className="account" style={{cursor: 'pointer'}}>
+                      <div className="accountlogo" style={{background:'#f3e8ff', color:'#8b5cf6'}}>●</div>
+                      <div>
+                        <div className="accountname">{acc.name}</div>
+                        <div className="accounttype">{acc.salary_amount ? `Salary: ${formatCurrency(acc.salary_amount)}/mo` : 'Company'}</div>
+                      </div>
+                      <div className={`accountamount ${totalReceived > 0 ? 'text-green-500 font-bold' : 'text-muted-foreground'}`}>
+                        {totalReceived > 0 ? `+${formatCurrency(totalReceived)}` : '₹0.00'} ›
+                      </div>
+                    </div>
+                  </AccountDialog>
+                );
+              })}
+            </div>
+          </div>
         </div>
-      )}
+      </section>
 
-
-      {/* Balance & Net Worth Trends */}
-      <div className="grid gap-4 md:grid-cols-1 mb-8">
-        <Card className="col-span-1">
-          <CardHeader>
-            <CardTitle>Liquid Balance Trend</CardTitle>
-            <CardDescription>Your net liquid balance over time</CardDescription>
-          </CardHeader>
-          <CardContent className="h-[300px] w-full flex items-center justify-center">
-            {summary.balance_history && summary.balance_history.length > 0 ? (
+      <section className="charts">
+        <div className="card panel" style={{ display: 'flex', flexDirection: 'column' }}>
+          <div className="panelhead" style={{ alignItems: 'center' }}>
+            <div className="paneltitle"><span className="miniicon">⌁</span>Liquid Balance Trend</div>
+            <div className="big" style={{ margin: 0 }}>{formatCurrency(summary.liquid_balance)}</div>
+          </div>
+          <div style={{ flex: 1, width: '100%', padding: '10px 0 0 0', minHeight: 0 }}>
+            {liquidBalanceChartData && liquidBalanceChartData.length > 0 && (
               <ResponsiveContainer width="100%" height="100%">
-                <AreaChart data={summary.balance_history} margin={{ top: 10, right: 10, left: 10, bottom: 0 }}>
+                <AreaChart data={liquidBalanceChartData} margin={{ top: 10, right: 10, left: 0, bottom: 0 }}>
                   <defs>
-                    <linearGradient id="colorBalance" x1="0" y1="0" x2="0" y2="1">
-                      <stop offset="5%" stopColor="#3b82f6" stopOpacity={0.4}/>
-                      <stop offset="95%" stopColor="#3b82f6" stopOpacity={0}/>
-                    </linearGradient>
+                    <linearGradient id="colorB" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#7040f5" stopOpacity={0.2}/><stop offset="1" stopColor="#7040f5" stopOpacity={0.02}/></linearGradient>
                   </defs>
-                  <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="hsl(var(--border))" />
-                  <XAxis 
-                    dataKey="date" 
-                    stroke="hsl(var(--border))" 
-                    tick={{ fill: '#888888' }}
-                    fontSize={12} 
-                    tickLine={false} 
-                    axisLine={false}
-                    tickFormatter={(val) => {
-                      try { return format(new Date(val), 'MMM d'); } catch(e) { return val; }
-                    }}
-                  />
-                  <YAxis 
-                    stroke="hsl(var(--border))" 
-                    tick={{ fill: '#888888' }}
-                    fontSize={12} 
-                    tickLine={false} 
-                    axisLine={false} 
-                    tickFormatter={(value) => formatCurrency(value)} 
-                  />
-                  <Tooltip 
-                    labelFormatter={(val) => {
-                      try { return format(new Date(val), 'MMM d, yyyy'); } catch(e) { return val; }
-                    }}
-                    contentStyle={{ backgroundColor: 'hsl(var(--card))', borderColor: 'hsl(var(--border))', borderRadius: '8px' }}
-                    formatter={(value: any) => [formatCurrency(Number(value)), 'Liquid Balance']}
-                  />
-                  <Area type="monotone" dataKey="balance" stroke="#3b82f6" strokeWidth={2} fillOpacity={1} fill="url(#colorBalance)" />
+                  <XAxis dataKey="date" stroke="#8d9590" tick={{ fill: '#8d9590' }} fontSize={10} tickLine={false} axisLine={false} tickFormatter={(val) => { try { return format(new Date(val), 'MMM d'); } catch(e) { return ''; } }} />
+                  <YAxis stroke="#8d9590" tick={{ fill: '#8d9590' }} fontSize={10} tickLine={false} axisLine={false} tickFormatter={(value) => formatCurrency(value)} width={60} />
+                  <Tooltip content={<CustomTooltip showBreakdown={false} />} cursor={{ stroke: '#2a3035', strokeWidth: 1 }} />
+                  {summary.accounts?.filter((a: any) => ['savings', 'cash'].includes(a.type)).map((acc: any) => (
+                    <Area key={acc.id} type="monotone" stackId="1" dataKey={acc.name} stroke="#7040f5" strokeWidth={3} fillOpacity={1} fill="url(#colorB)" />
+                  ))}
                 </AreaChart>
               </ResponsiveContainer>
-            ) : (
-              <div className="text-muted-foreground flex flex-col items-center justify-center space-y-2">
-                <LineChartIcon className="h-8 w-8 opacity-20" />
-                <span>No balance history available yet.</span>
-              </div>
             )}
-          </CardContent>
-        </Card>
+          </div>
+        </div>
 
-        <Card className="col-span-1">
-          <CardHeader>
-            <CardTitle>Net Worth Trend</CardTitle>
-            <CardDescription>Your total wealth over time</CardDescription>
-          </CardHeader>
-          <CardContent className="h-[300px] w-full flex items-center justify-center">
-            {summary.balance_history && summary.balance_history.length > 0 ? (
+        <div className="card panel" style={{ display: 'flex', flexDirection: 'column' }}>
+          <div className="panelhead" style={{ alignItems: 'center' }}>
+            <div className="paneltitle"><span className="miniicon" style={{background:'#3985f52a', color:'#70a7ff'}}>↗</span>Net Worth Trend</div>
+            <div className="big" style={{ margin: 0 }}>{formatCurrency(summary.net_worth)}</div>
+          </div>
+          <div style={{ flex: 1, width: '100%', padding: '10px 0 0 0', minHeight: 0 }}>
+            {summary.balance_history && summary.balance_history.length > 0 && (
               <ResponsiveContainer width="100%" height="100%">
-                <AreaChart data={summary.balance_history} margin={{ top: 10, right: 10, left: 10, bottom: 0 }}>
+                <AreaChart data={summary.balance_history} margin={{ top: 10, right: 10, left: 0, bottom: 0 }}>
                   <defs>
-                    <linearGradient id="colorNetworth" x1="0" y1="0" x2="0" y2="1">
-                      <stop offset="5%" stopColor="#10b981" stopOpacity={0.4}/>
-                      <stop offset="95%" stopColor="#10b981" stopOpacity={0}/>
-                    </linearGradient>
+                    <linearGradient id="colorNW" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#3985f5" stopOpacity={0.19}/><stop offset="1" stopColor="#3985f5" stopOpacity={0.02}/></linearGradient>
                   </defs>
-                  <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="hsl(var(--border))" />
-                  <XAxis 
-                    dataKey="date" 
-                    stroke="hsl(var(--border))" 
-                    tick={{ fill: '#888888' }}
-                    fontSize={12} 
-                    tickLine={false} 
-                    axisLine={false}
-                    tickFormatter={(val) => {
-                      try { return format(new Date(val), 'MMM d'); } catch(e) { return val; }
-                    }}
-                  />
-                  <YAxis 
-                    stroke="hsl(var(--border))" 
-                    tick={{ fill: '#888888' }}
-                    fontSize={12} 
-                    tickLine={false} 
-                    axisLine={false} 
-                    tickFormatter={(value) => formatCurrency(value)} 
-                  />
-                  <Tooltip 
-                    content={({ active, payload, label }: any) => {
-                      if (active && payload && payload.length) {
-                        const data = payload[0].payload;
-                        let dateLabel = label;
-                        try { dateLabel = format(new Date(label), 'MMM d, yyyy'); } catch(e) {}
-                        return (
-                          <div className="bg-card text-card-foreground border border-border rounded-lg p-3 shadow-md min-w-[200px]">
-                            <p className="text-muted-foreground mb-3 text-sm border-b border-border/50 pb-2">{dateLabel}</p>
-                            <p className="font-bold text-emerald-500 mb-2 text-sm flex justify-between"><span>Net Worth:</span> <span>{formatCurrency(data.networth || 0)}</span></p>
-                            <div className="text-xs space-y-1.5 text-muted-foreground">
-                              <p className="flex justify-between"><span>Liquid:</span> <span className="text-foreground">{formatCurrency(data.balance || 0)}</span></p>
-                              <p className="flex justify-between"><span>Invested:</span> <span className="text-foreground">{formatCurrency(data.invested || 0)}</span></p>
-                              <p className="flex justify-between"><span>Owed to me:</span> <span className="text-foreground">{formatCurrency(data.owed_to_me || 0)}</span></p>
-                              <p className="flex justify-between"><span>Owed by me:</span> <span className="text-destructive font-medium">{formatCurrency(data.owed_by_me || 0)}</span></p>
-                            </div>
-                          </div>
-                        );
-                      }
-                      return null;
-                    }}
-                  />
-                  <Area type="monotone" dataKey="networth" stroke="#10b981" strokeWidth={2} fillOpacity={1} fill="url(#colorNetworth)" />
+                  <XAxis dataKey="date" stroke="#8d9590" tick={{ fill: '#8d9590' }} fontSize={10} tickLine={false} axisLine={false} tickFormatter={(val) => { try { return format(new Date(val), 'MMM d'); } catch(e) { return ''; } }} />
+                  <YAxis stroke="#8d9590" tick={{ fill: '#8d9590' }} fontSize={10} tickLine={false} axisLine={false} tickFormatter={(value) => formatCurrency(value)} width={60} />
+                  <Tooltip content={<CustomTooltip />} cursor={{ stroke: '#2a3035', strokeWidth: 1 }} />
+                  <Area type="monotone" dataKey="networth" stroke="#3985f5" strokeWidth={3} fillOpacity={1} fill="url(#colorNW)" />
                 </AreaChart>
               </ResponsiveContainer>
-            ) : (
-              <div className="text-muted-foreground flex flex-col items-center justify-center space-y-2">
-                <LineChartIcon className="h-8 w-8 opacity-20" />
-                <span>No net worth history available yet.</span>
-              </div>
             )}
-          </CardContent>
-        </Card>
-      </div>
+          </div>
+        </div>
 
-      <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-7 mb-8">
-        <Card className="col-span-1 lg:col-span-2">
-          <CardHeader>
-            <CardTitle>Monthly Overview</CardTitle>
-            <CardDescription>Income, Expenses & Investments per month</CardDescription>
-          </CardHeader>
-          <CardContent className="h-[300px] w-full flex items-center justify-center">
-            {monthlyOverviewData.length > 0 ? (
-              <ResponsiveContainer width="100%" height="100%">
-                <BarChart data={monthlyOverviewData} margin={{ top: 20, right: 10, left: 20, bottom: 0 }} maxBarSize={40}>
-                  <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="hsl(var(--border))" />
-                  <XAxis dataKey="month" stroke="hsl(var(--border))" tick={{ fill: '#888888' }} fontSize={12} tickLine={false} axisLine={false} />
-                  <YAxis stroke="hsl(var(--border))" tick={{ fill: '#888888' }} fontSize={12} tickLine={false} axisLine={false} tickFormatter={(value) => formatCurrency(value)} />
-                  <Tooltip 
-                    contentStyle={{ backgroundColor: 'hsl(var(--card))', borderColor: 'hsl(var(--border))', borderRadius: '8px' }}
-                    itemStyle={{ color: 'hsl(var(--foreground))' }}
-                    formatter={(value: any) => formatCurrency(Number(value))}
-                  />
-                  <Legend />
-                  <Bar dataKey="expense" name="Expense" fill="#ef4444" radius={[4, 4, 0, 0]}>
-                    <LabelList dataKey="expense" position="top" formatter={(value: any) => formatCurrency(Number(value))} fill="#ffffff" fontSize={11} />
-                  </Bar>
-                  <Bar dataKey="income" name="Income" fill="#10b981" radius={[4, 4, 0, 0]}>
-                    <LabelList dataKey="income" position="top" formatter={(value: any) => formatCurrency(Number(value))} fill="#ffffff" fontSize={11} />
-                  </Bar>
-                  <Bar dataKey="investment" name="Invested" fill="#3b82f6" radius={[4, 4, 0, 0]}>
-                    <LabelList dataKey="investment" position="top" formatter={(value: any) => formatCurrency(Number(value))} fill="#ffffff" fontSize={11} />
-                  </Bar>
-                  <Bar dataKey="savings" name="Savings" fill="#facc15" radius={[4, 4, 0, 0]}>
-                    <LabelList dataKey="savings" position="top" formatter={(value: any) => formatCurrency(Number(value))} fill="#ffffff" fontSize={11} />
-                  </Bar>
-                </BarChart>
-              </ResponsiveContainer>
-            ) : (
-              <div className="text-muted-foreground flex flex-col items-center justify-center space-y-2">
-                <BarChart2 className="h-8 w-8 opacity-20" />
-                <span>No monthly data available yet.</span>
-              </div>
-            )}
-          </CardContent>
-        </Card>
-
-        {/* Insights This Month */}
-        <Card className="col-span-1 lg:col-span-5">
-          <CardHeader className="pb-2">
-            <CardTitle className="flex items-center gap-2">
-              <TrendingUp className="w-5 h-5 text-emerald-500" />
-              Insights ({format(new Date(parseInt(selectedMonth.split('-')[0]), parseInt(selectedMonth.split('-')[1]) - 1), 'MMMM yyyy')})
-            </CardTitle>
-          </CardHeader>
-          <CardContent className="h-[300px] w-full flex flex-col justify-center gap-6 py-2">
-            <div className="grid grid-cols-2 md:grid-cols-4 gap-8 w-full">
-              <div className="flex flex-col items-center justify-center text-center">
-                <p className="text-sm text-muted-foreground mb-1">Income</p>
-                <p className="text-2xl font-semibold text-emerald-500">{formatCurrency(currentMonthData.income)}</p>
-              </div>
-              <div className="flex flex-col items-center justify-center text-center">
-                <p className="text-sm text-muted-foreground mb-1">Expenses</p>
-                <p className="text-2xl font-semibold text-red-500">{formatCurrency(currentMonthData.expense)}</p>
-              </div>
-              <div className="flex flex-col items-center justify-center text-center md:border-l border-border">
-                <p className="text-sm text-muted-foreground mb-1">Net Savings</p>
-                <p className="text-3xl font-bold text-emerald-500">{formatCurrency(currentMonthSavingsNum)}</p>
-              </div>
-              <div className="flex flex-col items-center justify-center text-center md:border-l border-border">
-                <p className="text-sm text-muted-foreground mb-1">Savings Rate</p>
-                <p className="text-3xl font-bold text-emerald-500">{savingsRateNum}%</p>
+        <div className="card panel expensepanel"><div className="panelhead"><div className="paneltitle"><span className="miniicon" style={{background:'#f0444f2a', color:'#ff5a5f'}}>✣</span>Expenses by Category</div></div>
+          <div style={{ display: 'flex', height: '210px', width: '100%', alignItems: 'center' }}>
+            <div style={{ flex: 1, display: 'flex', justifyContent: 'center' }}>
+              <div style={{ position: 'relative', width: '160px', height: '160px', flexShrink: 0 }}>
+                <div style={{ position: 'absolute', inset: 0, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', zIndex: 10, pointerEvents: 'none' }}>
+                  <b style={{fontSize:'16px', color:'#fff'}}>{formatCurrency(currentMonthData.expense || 0)}</b>
+                  <small style={{fontSize:'10px', color:'#8d9590', marginTop: '2px'}}>Total</small>
+                </div>
+                {categoryExpenses.length > 0 && (
+                  <ResponsiveContainer width="100%" height="100%">
+                    <PieChart margin={{ top: 0, right: 0, left: 0, bottom: 0 }}>
+                      <Pie data={categoryExpenses} cx="50%" cy="50%" innerRadius={55} outerRadius={75} paddingAngle={2} dataKey="amount" stroke="none">
+                        {categoryExpenses.map((entry, index) => <Cell key={`cell-${index}`} fill={PIE_COLORS[index % PIE_COLORS.length]} />)}
+                      </Pie>
+                      <Tooltip contentStyle={{ backgroundColor: '#1c2126', borderColor: '#2a3035', borderRadius: '8px' }} />
+                    </PieChart>
+                  </ResponsiveContainer>
+                )}
               </div>
             </div>
             
-            <div className="h-px w-full bg-border/50" />
-
-            <div className="grid grid-cols-2 md:grid-cols-4 gap-8 w-full">
-              <div className="flex flex-col items-center justify-center text-center">
-                <p className="text-sm text-muted-foreground mb-1">Avg Daily Spending</p>
-                <p className="text-2xl font-semibold">{formatCurrency(avgDailySpending)}</p>
-                <p className="text-xs text-muted-foreground mt-1">Over {daysInSelectedMonth} days</p>
-              </div>
-              <div className="flex flex-col items-center justify-center text-center md:border-l border-border">
-                <p className="text-sm text-muted-foreground mb-1">Avg Transaction Size</p>
-                <p className="text-2xl font-semibold">{formatCurrency(avgTxSize)}</p>
-                <p className="text-xs text-muted-foreground mt-1">Across {expenseTxCount} txs</p>
-              </div>
-              <div className="flex flex-col items-center justify-center text-center md:border-l border-border">
-                <p className="text-sm text-muted-foreground mb-1">Largest Expense</p>
-                <p className="text-2xl font-semibold text-red-500">{formatCurrency(largestExpense.amount)}</p>
-                <p className="text-xs text-muted-foreground mt-1 truncate max-w-[150px]" title={largestExpense.description}>
-                  {largestExpense.description ? largestExpense.description : 'N/A'} {largestExpense.category ? `(${largestExpense.category})` : ''}
-                </p>
-              </div>
-              <div className="flex flex-col items-center justify-center text-center md:border-l border-border">
-                <p className="text-sm text-muted-foreground mb-1">Most Frequent</p>
-                <p className="text-2xl font-semibold">{mostFreqCategory}</p>
-                <p className="text-xs text-muted-foreground mt-1">{categoryTxCountMap.get(mostFreqCategory) || 0} txs</p>
-              </div>
-            </div>
-          </CardContent>
-        </Card>
-      </div>
-
-      <Card className="mb-8">
-        <CardHeader>
-          <CardTitle>Historical Trends</CardTitle>
-          <CardDescription>Compare your performance over the last 6 months</CardDescription>
-        </CardHeader>
-        <CardContent>
-          <Tabs value={activeTab} onValueChange={(val: any) => setActiveTab(val)} className="w-full">
-            <TabsList className="mb-4">
-              <TabsTrigger value="expense">Expenses</TabsTrigger>
-              <TabsTrigger value="income">Income</TabsTrigger>
-              <TabsTrigger value="savings">Savings</TabsTrigger>
-              <TabsTrigger value="investment">Investments</TabsTrigger>
-            </TabsList>
-          </Tabs>
-          
-          <div className="h-[300px] w-full mt-2">
-            {historicalMonthlyData.length > 0 ? (
-              <ResponsiveContainer width="100%" height="100%">
-                <BarChart data={historicalMonthlyData} margin={{ top: 20, right: 10, left: 20, bottom: 0 }} maxBarSize={50}>
-                  <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="hsl(var(--border))" />
-                  <XAxis dataKey="month" stroke="hsl(var(--border))" tick={{ fill: '#888888' }} fontSize={12} tickLine={false} axisLine={false} />
-                  <YAxis stroke="hsl(var(--border))" tick={{ fill: '#888888' }} fontSize={12} tickLine={false} axisLine={false} tickFormatter={(value) => formatCurrency(value)} />
-                  <Tooltip 
-                    contentStyle={{ backgroundColor: 'hsl(var(--card))', borderColor: 'hsl(var(--border))', borderRadius: '8px' }}
-                    itemStyle={{ color: 'hsl(var(--foreground))' }}
-                    formatter={(value: any) => formatCurrency(Number(value))}
-                    labelFormatter={(label) => `Month: ${label}`}
-                  />
-                  <Bar 
-                    dataKey={activeTab} 
-                    name={activeTab.charAt(0).toUpperCase() + activeTab.slice(1)} 
-                    fill={
-                      activeTab === 'expense' ? '#ef4444' : 
-                      activeTab === 'income' ? '#10b981' : 
-                      activeTab === 'savings' ? '#facc15' : 
-                      '#3b82f6'
-                    } 
-                    radius={[4, 4, 0, 0]}
-                  >
-                    <LabelList dataKey={activeTab} position="top" formatter={(value: any) => formatCurrency(Number(value))} fill="#ffffff" fontSize={11} />
-                  </Bar>
-                </BarChart>
-              </ResponsiveContainer>
-            ) : (
-              <div className="text-muted-foreground flex flex-col items-center justify-center space-y-2 h-full">
-                <BarChart2 className="h-8 w-8 opacity-20" />
-                <span>No historical data available yet.</span>
-              </div>
-            )}
-          </div>
-        </CardContent>
-      </Card>
-      <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3 mb-8">
-        <Card className="col-span-1">
-          <CardHeader>
-            <CardTitle>Investment Allocation</CardTitle>
-            <CardDescription>Where your money is invested</CardDescription>
-          </CardHeader>
-          <CardContent className="h-[300px] w-full flex items-center justify-center">
-            {monthlyAllocations.length > 0 ? (
-              <ResponsiveContainer width="100%" height="100%">
-                <PieChart>
-                  <Pie
-                    data={monthlyAllocations}
-                    cx="50%"
-                    cy="50%"
-                    innerRadius={60}
-                    outerRadius={100}
-                    paddingAngle={5}
-                    dataKey="amount"
-                    nameKey="name"
-                    label={({ value }) => formatCurrency(Number(value))}
-                  >
-                    {monthlyAllocations.map((entry: any, index: number) => (
-                      <Cell key={`cell-${index}`} fill={PIE_COLORS[index % PIE_COLORS.length]} />
-                    ))}
-                  </Pie>
-                  <Tooltip 
-                    contentStyle={{ backgroundColor: 'hsl(var(--card))', borderColor: 'hsl(var(--border))', borderRadius: '8px' }}
-                    itemStyle={{ color: 'hsl(var(--foreground))' }}
-                    formatter={(value: any) => formatCurrency(Number(value))}
-                  />
-                  <Legend />
-                </PieChart>
-              </ResponsiveContainer>
-            ) : (
-              <div className="text-muted-foreground flex flex-col items-center justify-center space-y-2">
-                <BarChart2 className="h-8 w-8 opacity-20" />
-                <span>No active monthly SIPs found.</span>
-              </div>
-            )}
-          </CardContent>
-        </Card>
-
-        <Card className="col-span-1">
-          <CardHeader>
-            <CardTitle>Expenses by Category</CardTitle>
-            <CardDescription>This month's spending breakdown</CardDescription>
-          </CardHeader>
-          <CardContent className="h-[300px] w-full flex items-center justify-center">
-            {categoryExpenses.length > 0 ? (
-              <ResponsiveContainer width="100%" height="100%">
-                <BarChart layout="vertical" data={categoryExpenses} margin={{ top: 0, right: 50, left: 0, bottom: 0 }}>
-                  <XAxis type="number" hide />
-                  <YAxis type="category" dataKey="name" stroke="hsl(var(--border))" tick={{ fill: '#e5e7eb' }} fontSize={12} tickLine={false} axisLine={false} width={90} />
-                  <Tooltip 
-                    contentStyle={{ backgroundColor: 'hsl(var(--card))', borderColor: 'hsl(var(--border))', borderRadius: '8px' }}
-                    itemStyle={{ color: 'hsl(var(--foreground))' }}
-                    formatter={(value: any) => formatCurrency(Number(value))}
-                  />
-                  <Bar dataKey="amount" radius={[0, 4, 4, 0]} maxBarSize={20}>
-                    {categoryExpenses.map((entry: any, index: number) => (
-                      <Cell key={`cell-${index}`} fill={PIE_COLORS[index % PIE_COLORS.length]} />
-                    ))}
-                    <LabelList dataKey="amount" position="right" formatter={(value: any) => formatCurrency(Number(value))} fill="#ffffff" fontSize={11} />
-                  </Bar>
-                </BarChart>
-              </ResponsiveContainer>
-            ) : (
-              <div className="text-muted-foreground flex flex-col items-center justify-center space-y-2">
-                <BarChart2 className="h-8 w-8 opacity-20" />
-                <span>No expenses recorded this month.</span>
-              </div>
-            )}
-          </CardContent>
-        </Card>
-
-        <Card className="col-span-1">
-          <CardHeader>
-            <CardTitle>Income by Category</CardTitle>
-            <CardDescription>This month's income sources</CardDescription>
-          </CardHeader>
-          <CardContent className="h-[300px] w-full flex items-center justify-center">
-            {categoryIncome.length > 0 ? (
-              <ResponsiveContainer width="100%" height="100%">
-                <PieChart>
-                  <Pie
-                    data={categoryIncome}
-                    cx="50%"
-                    cy="50%"
-                    innerRadius={60}
-                    outerRadius={100}
-                    paddingAngle={5}
-                    dataKey="amount"
-                    nameKey="name"
-                    label={({ value }) => formatCurrency(Number(value))}
-                  >
-                    {categoryIncome.map((entry: any, index: number) => (
-                      <Cell key={`cell-${index}`} fill={PIE_COLORS[index % PIE_COLORS.length]} />
-                    ))}
-                  </Pie>
-                  <Tooltip 
-                    contentStyle={{ backgroundColor: 'hsl(var(--card))', borderColor: 'hsl(var(--border))', borderRadius: '8px' }}
-                    itemStyle={{ color: 'hsl(var(--foreground))' }}
-                    formatter={(value: any) => formatCurrency(Number(value))}
-                  />
-                  <Legend />
-                </PieChart>
-              </ResponsiveContainer>
-            ) : (
-              <div className="text-muted-foreground flex flex-col items-center justify-center space-y-2">
-                <BarChart2 className="h-8 w-8 opacity-20" />
-                <span>No income recorded this month.</span>
-              </div>
-            )}
-          </CardContent>
-        </Card>
-      </div>
-
-      <Tabs defaultValue="transactions" className="w-full">
-        <TabsList className="mb-4">
-          <TabsTrigger value="transactions">Account Transactions</TabsTrigger>
-          <TabsTrigger value="all_expenses">All Expenses</TabsTrigger>
-        </TabsList>
-
-        <TabsContent value="transactions">
-          <Card>
-            <CardHeader className="flex flex-row items-center justify-between">
-              <CardTitle className="text-xl">Transactions</CardTitle>
-              <div className="flex items-center gap-2">
-                <Select value={selectedAccount} onValueChange={(val) => { if (val) setSelectedAccount(val); }}>
-              <SelectTrigger className="w-[200px]">
-                <SelectValue placeholder="Select Account">
-                  {accounts.find((a: any) => a.id.toString() === selectedAccount)?.name}
-                </SelectValue>
-              </SelectTrigger>
-              <SelectContent>
-                {accounts
-                  .filter((acc: any) => acc.type !== 'investment')
-                  .map((acc: any) => (
-                    <SelectItem key={acc.id} value={acc.id.toString()}>{acc.name}</SelectItem>
+            <div style={{ flex: 1, display: 'flex', justifyContent: 'center', paddingLeft: '10px' }}>
+              <div style={{ display: 'grid', gridTemplateColumns: categoryExpenses.length > 2 ? '1fr 1fr' : '1fr', gap: '16px', overflowY: 'auto', maxHeight: '160px', width: '100%', maxWidth: '250px' }}>
+                {categoryExpenses.map((entry, index) => (
+                  <div key={index} style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                    <div style={{ width: '10px', height: '10px', borderRadius: '3px', backgroundColor: PIE_COLORS[index % PIE_COLORS.length], flexShrink: 0 }}></div>
+                    <div style={{ display: 'flex', flexDirection: 'column', minWidth: 0 }}>
+                      <span style={{ fontSize: '12px', color: '#f4f6f2', lineHeight: '1.2' }} className="truncate">{entry.name}</span>
+                      <span style={{ fontSize: '11px', color: '#8d9590', marginTop: '2px' }}>{formatCurrency(entry.amount)}</span>
+                    </div>
+                  </div>
                 ))}
-              </SelectContent>
-            </Select>
-            <Button variant="outline" size="sm" onClick={exportToCSV} className="gap-1.5" title="Export to CSV">
-              <Download className="h-4 w-4" />
-              Export
-            </Button>
-          </div>
-        </CardHeader>
-        <CardContent>
-          {displayTransactions.length === 0 ? (
-            <div className="text-center py-8 text-muted-foreground">No transactions found. Add some to get started!</div>
-          ) : (
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>Date</TableHead>
-                  <TableHead>Category</TableHead>
-                  <TableHead>Type</TableHead>
-                  <TableHead>Description</TableHead>
-                  <TableHead className="text-right">Amount</TableHead>
-                  <TableHead className="text-right text-muted-foreground">Running Balance</TableHead>
-                  <TableHead className="text-right">Actions</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {displayTransactions.map((tx: any) => {
-                  const style = getTransactionStyle(tx.type);
-                  
-                  // For transfers when filtering, show the direction correctly
-                  let displayAmount = tx.amount;
-                  let displayStyle = style;
-                  let runningBalance = tx.running_balance;
-                  
-                  if (selectedAccount !== 'all') {
-                    if (tx.to_account_id === parseInt(selectedAccount)) {
-                      const accountObj = summary.accounts?.find((a: any) => a.id.toString() === selectedAccount);
-                      if (accountObj?.type === 'company' || accountObj?.type === 'borrower') {
-                        runningBalance = tx.running_company_cumulative;
-                      } else {
-                        runningBalance = tx.running_balance_dest;
-                      }
-                      if (tx.type === 'transfer') displayStyle = getTransactionStyle('income');
-                    } else if (tx.account_id === parseInt(selectedAccount)) {
-                      runningBalance = tx.running_balance;
-                      if (tx.type === 'transfer') displayStyle = getTransactionStyle('expense');
-                    }
-                  } else if (tx.type === 'transfer') {
-                    // Default for 'all' accounts view
-                    displayStyle = style;
-                  }
-                  
-                  if (displayAmount < 0) {
-                    displayStyle = { 
-                      ...displayStyle, 
-                      sign: displayStyle.sign === '+' ? '-' : (displayStyle.sign === '-' ? '+' : displayStyle.sign) 
-                    };
-                  }
-
-                  return (
-                    <TableRow key={tx.id}>
-                      <TableCell className="font-medium">
-                        {format(new Date(tx.date), "MMM d, yyyy, h:mm a")}
-                      </TableCell>
-                      <TableCell>{tx.category}</TableCell>
-                      <TableCell className="capitalize text-muted-foreground">
-                        {tx.category === 'Balance Adjustment' ? 'Adjustment' : tx.category === 'Credit Card Bill' ? 'Bill Payment' : tx.category.includes('Split') ? 'Split' : tx.type.replace(/_/g, ' ')}
-                      </TableCell>
-                      <TableCell className="text-muted-foreground">{tx.description || "-"}</TableCell>
-                      <TableCell className={`text-right font-medium ${displayStyle.color}`}>
-                        {displayStyle.sign}{formatCurrency(Math.abs(displayAmount))}
-                      </TableCell>
-                      <TableCell className="text-right text-muted-foreground font-medium tabular-nums">
-                        {runningBalance !== null 
-                          ? formatCurrency(runningBalance) 
-                          : "-"}
-                      </TableCell>
-                      <TableCell className="text-right">
-                        <EditTransactionDialog transaction={tx} onUpdate={() => {
-                          mutate('/transactions');
-                          mutate('/finance/summary');
-                          mutate('/accounts');
-                        }} />
-                        <Button variant="ghost" size="icon" onClick={() => setDeleteConfirmId(tx.id)} className="h-8 w-8 text-muted-foreground hover:text-destructive">
-                          <Trash2 className="h-4 w-4" />
-                        </Button>
-                      </TableCell>
-                    </TableRow>
-                  );
-                })}
-              </TableBody>
-            </Table>
-          )}
-        </CardContent>
-      </Card>
-      </TabsContent>
-
-      <TabsContent value="all_expenses">
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between pb-2">
-            <CardTitle className="text-xl">All Expenses ({format(new Date(`${selectedMonth}-01`), "MMMM yyyy")})</CardTitle>
-            <div className="text-2xl font-bold text-destructive">
-              -{formatCurrency(allExpensesForMonth.reduce((sum: number, tx: any) => sum + tx.amount, 0))}
+              </div>
             </div>
-          </CardHeader>
-          <CardContent>
-            {allExpensesForMonth.length === 0 ? (
-              <div className="text-center py-8 text-muted-foreground">No expenses found for this month.</div>
-            ) : (
-              <Table>
-                <TableHeader>
-                  <TableRow>
-                    <TableHead>Date</TableHead>
-                    <TableHead>Account</TableHead>
-                    <TableHead>Category</TableHead>
-                    <TableHead>Description</TableHead>
-                    <TableHead className="text-right">Amount</TableHead>
-                    <TableHead className="text-right">Actions</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {allExpensesForMonth.map((tx: any) => (
-                    <TableRow key={`expense-${tx.id}`}>
-                      <TableCell className="font-medium">
-                        {format(new Date(tx.date), "MMM d, yyyy, h:mm a")}
-                      </TableCell>
-                      <TableCell>
-                        {accounts?.find((a: any) => a.id === tx.account_id)?.name || 
-                         accounts?.find((a: any) => a.id === tx.to_account_id)?.name || "-"}
-                      </TableCell>
-                      <TableCell>{tx.category}</TableCell>
-                      <TableCell className="text-muted-foreground">{tx.description || "-"}</TableCell>
-                      <TableCell className="text-right font-medium text-destructive">
-                        -{formatCurrency(tx.amount)}
-                      </TableCell>
-                      <TableCell className="text-right">
-                        <EditTransactionDialog transaction={tx} onUpdate={() => {
-                          mutate('/transactions');
-                          mutate('/finance/summary');
-                          mutate('/accounts');
-                        }} />
-                        <Button variant="ghost" size="icon" onClick={() => setDeleteConfirmId(tx.id)} className="h-8 w-8 text-muted-foreground hover:text-destructive">
-                          <Trash2 className="h-4 w-4" />
-                        </Button>
-                      </TableCell>
-                    </TableRow>
-                  ))}
-                </TableBody>
-              </Table>
-            )}
-          </CardContent>
-        </Card>
-      </TabsContent>
-    </Tabs>
+          </div>
+        </div>
 
-      <ConfirmDeleteDialog 
-        isOpen={deleteConfirmId !== null} 
-        onOpenChange={(open) => !open && setDeleteConfirmId(null)}
-        onConfirm={handleDeleteConfirm}
-      />
-    </div>
+        <section className="card insights" style={{ display: 'flex', flexDirection: 'column' }}>
+          <div className="insights-title" style={{ fontSize: '15px', fontWeight: '800', display: 'flex', alignItems: 'center', gap: '8px', marginBottom: 'auto' }}><span className="insights-icon">↗</span>Insights <span style={{fontWeight:500, color:'#7b8294', fontSize: '12px'}}>({format(new Date(selectedMonth + '-01'), 'MMMM yyyy')})</span></div>
+          <div style={{ display: 'flex', flexDirection: 'column', justifyContent: 'center', flex: 1, paddingBottom: '10px' }}>
+            <div className="insight-grid top-row">
+            <div className="metric"><div className="metric-label">Income</div><div className="metric-value green">{formatCurrency(currentMonthData.income || 0)}</div></div>
+            <div className="metric"><div className="metric-label">Expenses</div><div className="metric-value red">{formatCurrency(currentMonthData.expense || 0)}</div></div>
+            <div className="metric"><div className="metric-label">Net Savings</div><div className="metric-value green">{formatCurrency(currentMonthSavingsNum || 0)}</div></div>
+            <div className="metric"><div className="metric-label">Savings Rate</div><div className="metric-value green">{savingsRateNum}%</div></div>
+          </div>
+          <div className="insight-divider"></div>
+          <div className="insight-grid bottom-row">
+            <div className="metric"><div className="metric-label">Avg Daily Spending</div><div className="metric-value">{formatCurrency(avgDailySpending || 0)}</div><div className="metric-sub">Over {daysInSelectedMonth} days</div></div>
+            <div className="metric"><div className="metric-label">Avg Transaction Size</div><div className="metric-value">{formatCurrency(avgTxSize || 0)}</div><div className="metric-sub">Across {expenseTxCount} txs</div></div>
+            <div className="metric"><div className="metric-label">Largest Expense</div><div className="metric-value red">{formatCurrency(largestExpense.amount || 0)}</div><div className="metric-sub truncate">{largestExpense.description || 'N/A'}</div></div>
+            <div className="metric"><div className="metric-label">Most Frequent</div><div className="metric-value text-value">{mostFreqCategory}</div><div className="metric-sub">{categoryTxCountMap.get(mostFreqCategory) || 0} txs</div></div>
+          </div>
+          </div>
+        </section>
+      </section>
+
+      <section className="card historical-trends">
+        <div className="historical-title">Historical Trends</div>
+        <div className="historical-subtitle">Compare your performance over the last 6 months</div>
+        <div className="historical-tabs">
+          <button className={`historical-tab ${activeTab === 'expense' ? 'active' : ''}`} onClick={() => setActiveTab('expense')}>Expenses</button>
+          <button className={`historical-tab ${activeTab === 'income' ? 'active' : ''}`} onClick={() => setActiveTab('income')}>Income</button>
+          <button className={`historical-tab ${activeTab === 'savings' ? 'active' : ''}`} onClick={() => setActiveTab('savings')}>Savings</button>
+          <button className={`historical-tab ${activeTab === 'investment' ? 'active' : ''}`} onClick={() => setActiveTab('investment')}>Investments</button>
+        </div>
+        <div style={{ height: '200px', width: '100%', marginTop: '20px' }}>
+          {historicalMonthlyData.length > 0 && (
+            <ResponsiveContainer width="100%" height="100%">
+              <BarChart data={historicalMonthlyData} maxBarSize={40}>
+                <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#2a3035" />
+                <XAxis dataKey="month" stroke="#8d9590" tick={{ fill: '#8d9590' }} fontSize={12} tickLine={false} axisLine={false} />
+                <YAxis stroke="#8d9590" tick={{ fill: '#8d9590' }} fontSize={12} tickLine={false} axisLine={false} tickFormatter={(value) => formatCurrency(value)} />
+                <Tooltip contentStyle={{ backgroundColor: '#1c2126', borderColor: '#2a3035', borderRadius: '8px' }} />
+                <Bar 
+                  dataKey={activeTab} 
+                  name={activeTab.charAt(0).toUpperCase() + activeTab.slice(1)} 
+                  fill={
+                    activeTab === 'expense' ? '#f0444f' : 
+                    activeTab === 'income' ? '#5ed12f' : 
+                    activeTab === 'savings' ? '#ffb43b' : 
+                    '#70a7ff'
+                  } 
+                  radius={[4, 4, 0, 0]} 
+                >
+                  <LabelList dataKey={activeTab} position="top" fill="#f4f6f2" fontSize={11} formatter={(value: any) => formatCurrency(Number(value) || 0)} />
+                </Bar>
+              </BarChart>
+            </ResponsiveContainer>
+          )}
+        </div>
+      </section>
+
+      <section className="card transactions">
+        <div className="txhead">
+          <div className="paneltitle">
+            <span className="miniicon" style={{background:'#e9f7ff', color:'#1683bb'}}>▣</span>Recent Transactions
+          </div>
+          <select 
+            className="select" 
+            style={{ marginLeft: 'auto', border: 'none', background: '#1c2126', padding: '4px 8px', borderRadius: '8px', color: '#8a91a3', fontSize: '10px', outline: 'none', cursor: 'pointer' }}
+            value={selectedAccount} 
+            onChange={e => setSelectedAccount(e.target.value)}
+          >
+            {summary?.accounts?.map((acc: any) => (
+              <option key={acc.id} value={acc.id.toString()}>{acc.name}</option>
+            ))}
+          </select>
+        </div>
+        <div className="overflow-x-auto mt-3 pb-2">
+          <table className="table">
+            <thead>
+              <tr>
+                <th>Date</th>
+                <th>Description</th>
+                <th>Category</th>
+                <th>Type</th>
+                <th>Amount</th>
+                <th>Running Balance</th>
+                <th></th>
+              </tr>
+            </thead>
+            <tbody>
+            {displayTransactions.map((tx: any) => {
+              const isDest = tx.to_account_id === parseInt(selectedAccount);
+              const destAccount = accounts.find((a: any) => a.id === parseInt(selectedAccount));
+              const isCompanyOrBorrower = isDest && destAccount && ['company', 'borrower'].includes(destAccount.type);
+              
+              const rBalance = isCompanyOrBorrower ? tx.running_company_cumulative : (isDest ? tx.running_balance_dest : tx.running_balance);
+              
+              let isNegative = false;
+              if (isCompanyOrBorrower) {
+                isNegative = ['reimbursable_expense', 'loan_given', 'initial_loan_given', 'initial_receivable'].includes(tx.type);
+              } else if (isDest) {
+                isNegative = ['loan_repaid', 'reimbursement_received'].includes(tx.type);
+              } else {
+                isNegative = ['expense', 'investment', 'loan_given', 'reimbursable_expense', 'transfer'].includes(tx.type);
+              }
+              
+              let icon = '📝';
+              let bg = 'bg-[#1c2126] text-[#8d9590]';
+              const cat = (tx.category || '').toLowerCase();
+              if (cat.includes('food') || cat.includes('dining') || cat.includes('restaurant')) {
+                icon = '🍲'; bg = 'bg-[#ff5a5f]/10 text-[#ff5a5f]';
+              } else if (cat.includes('grocer')) {
+                icon = '🛒'; bg = 'bg-[#70a7ff]/10 text-[#70a7ff]';
+              } else if (cat.includes('transport') || cat.includes('fuel')) {
+                icon = '🚗'; bg = 'bg-[#ffb43b]/10 text-[#ffb43b]';
+              } else if (cat.includes('family') || cat.includes('transfer')) {
+                icon = '🔁'; bg = 'bg-[#a989ff]/10 text-[#a989ff]';
+              } else if (cat.includes('health')) {
+                icon = '🏥'; bg = 'bg-[#ff5a5f]/10 text-[#ff5a5f]';
+              } else if (tx.type === 'income') {
+                icon = '💰'; bg = 'bg-[#5ed12f]/10 text-[#5ed12f]';
+              } else if (cat.includes('work') || cat.includes('salary')) {
+                icon = '💼'; bg = 'bg-[#5ed12f]/10 text-[#5ed12f]';
+              }
+  
+              return (
+                <tr key={tx.id}>
+                  <td className="text-[#8d9590] whitespace-nowrap">{format(new Date(tx.date), 'MMM d, h:mm a')}</td>
+                  <td>
+                    <div className="flex items-center gap-3">
+                      <div className={`w-8 h-8 rounded-full flex items-center justify-center text-[15px] ${bg}`}>
+                        {icon}
+                      </div>
+                      <span className="font-medium text-[#f4f6f2] min-w-[120px]">{tx.description}</span>
+                    </div>
+                  </td>
+                  <td className="text-[#8d9590] whitespace-nowrap">{tx.category}</td>
+                  <td className="text-[#8d9590] capitalize whitespace-nowrap">
+                    {tx.category === 'Balance Adjustment' ? 'Adjustment' : (tx.category || '').includes('Split') ? 'Split' : tx.type.replace('_', ' ')}
+                  </td>
+                  <td className={`font-bold whitespace-nowrap ${isNegative ? 'amountred' : 'amountgreen'}`}>
+                    {isNegative ? '-' : '+'}{formatCurrency(Math.abs(tx.amount))}
+                  </td>
+                  <td className="text-[#8d9590] whitespace-nowrap">
+                    {rBalance !== null && rBalance !== undefined ? formatCurrency(rBalance) : '-'}
+                  </td>
+                  <td className="text-right whitespace-nowrap">
+                    <EditTransactionDialog transaction={tx} onUpdate={() => {
+                      mutate('/transactions');
+                      mutate('/finance/summary');
+                      mutate('/accounts');
+                    }} />
+                    <button onClick={() => setDeleteConfirmId(tx.id)} className="h-8 w-8 inline-flex items-center justify-center rounded-md text-[#8d9590] hover:text-[#ff5a5f] transition-colors ml-1"><Trash2 size={16} /></button>
+                  </td>
+                </tr>
+              );
+            })}
+            </tbody>
+          </table>
+        </div>
+      </section>
+      <style dangerouslySetInnerHTML={{__html: `
+        .charts > .insights .metric-label { font-size: 11px !important; margin-bottom: 6px !important; color: #a0a6b5 !important; }
+        .charts > .insights .metric-value { font-size: 19px !important; }
+        .charts > .insights .metric-sub { font-size: 10px !important; margin-top: 6px !important; color: #7b8294 !important; }
+        .panelsub, .panel-subtitle { color: #8d9590 !important; font-size: 11px !important; }
+        .view { color: #a989ff !important; font-weight: 600 !important; }
+      `}} />
+    </>
   );
 }

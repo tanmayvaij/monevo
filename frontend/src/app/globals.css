@@ -4,6 +4,7 @@
 @import "shadcn/tailwind.css";
 
 @custom-variant dark (&:is(.dark *));
+@custom-variant data-active (&[data-active]);
 
 @theme inline {
   --color-background: var(--background);
@@ -50,72 +51,74 @@
 }
 
 :root {
-  --background: oklch(1 0 0);
-  --foreground: oklch(0.145 0 0);
-  --card: oklch(1 0 0);
-  --card-foreground: oklch(0.145 0 0);
-  --popover: oklch(1 0 0);
-  --popover-foreground: oklch(0.145 0 0);
-  --primary: oklch(0.205 0 0);
-  --primary-foreground: oklch(0.985 0 0);
-  --secondary: oklch(0.97 0 0);
-  --secondary-foreground: oklch(0.205 0 0);
-  --muted: oklch(0.97 0 0);
-  --muted-foreground: oklch(0.556 0 0);
-  --accent: oklch(0.97 0 0);
-  --accent-foreground: oklch(0.205 0 0);
-  --destructive: oklch(0.577 0.245 27.325);
-  --border: oklch(0.922 0 0);
-  --input: oklch(0.922 0 0);
-  --ring: oklch(0.708 0 0);
-  --chart-1: oklch(0.87 0 0);
-  --chart-2: oklch(0.556 0 0);
-  --chart-3: oklch(0.439 0 0);
-  --chart-4: oklch(0.371 0 0);
-  --chart-5: oklch(0.269 0 0);
-  --radius: 0.625rem;
-  --sidebar: oklch(0.985 0 0);
-  --sidebar-foreground: oklch(0.145 0 0);
-  --sidebar-primary: oklch(0.205 0 0);
-  --sidebar-primary-foreground: oklch(0.985 0 0);
-  --sidebar-accent: oklch(0.97 0 0);
-  --sidebar-accent-foreground: oklch(0.205 0 0);
-  --sidebar-border: oklch(0.922 0 0);
-  --sidebar-ring: oklch(0.708 0 0);
+  --background: #0b0e0f;
+  --foreground: #f4f6f2;
+  --card: #171b1f;
+  --card-foreground: #f4f6f2;
+  --popover: #1c2126;
+  --popover-foreground: #f4f6f2;
+  --primary: #b7ff45;
+  --primary-foreground: #10130f;
+  --secondary: #20262b;
+  --secondary-foreground: #f4f6f2;
+  --muted: #1c2126;
+  --muted-foreground: #8d9590;
+  --accent: #20262b;
+  --accent-foreground: #f4f6f2;
+  --destructive: #ff5a5f;
+  --destructive-foreground: #10130f;
+  --border: #2a3035;
+  --input: #2a3035;
+  --ring: #b7ff45;
+  --chart-1: #70a7ff;
+  --chart-2: #5ed12f;
+  --chart-3: #ffb43b;
+  --chart-4: #ff5a5f;
+  --chart-5: #a989ff;
+  --radius: 0.85rem;
+  --sidebar: #101315;
+  --sidebar-foreground: #aab1ad;
+  --sidebar-primary: #b7ff45;
+  --sidebar-primary-foreground: #10130f;
+  --sidebar-accent: #b7ff45;
+  --sidebar-accent-foreground: #111111;
+  --sidebar-border: #242a2e;
+  --sidebar-ring: #b7ff45;
 }
 
 .dark {
-  --background: oklch(0.145 0 0);
-  --foreground: oklch(0.985 0 0);
-  --card: oklch(0.205 0 0);
-  --card-foreground: oklch(0.985 0 0);
-  --popover: oklch(0.205 0 0);
-  --popover-foreground: oklch(0.985 0 0);
-  --primary: oklch(0.922 0 0);
-  --primary-foreground: oklch(0.205 0 0);
-  --secondary: oklch(0.269 0 0);
-  --secondary-foreground: oklch(0.985 0 0);
-  --muted: oklch(0.269 0 0);
-  --muted-foreground: oklch(0.708 0 0);
-  --accent: oklch(0.269 0 0);
-  --accent-foreground: oklch(0.985 0 0);
-  --destructive: oklch(0.704 0.191 22.216);
-  --border: oklch(1 0 0 / 10%);
-  --input: oklch(1 0 0 / 15%);
-  --ring: oklch(0.556 0 0);
-  --chart-1: oklch(0.87 0 0);
-  --chart-2: oklch(0.556 0 0);
-  --chart-3: oklch(0.439 0 0);
-  --chart-4: oklch(0.371 0 0);
-  --chart-5: oklch(0.269 0 0);
-  --sidebar: oklch(0.205 0 0);
-  --sidebar-foreground: oklch(0.985 0 0);
-  --sidebar-primary: oklch(0.488 0.243 264.376);
-  --sidebar-primary-foreground: oklch(0.985 0 0);
-  --sidebar-accent: oklch(0.269 0 0);
-  --sidebar-accent-foreground: oklch(0.985 0 0);
-  --sidebar-border: oklch(1 0 0 / 10%);
-  --sidebar-ring: oklch(0.556 0 0);
+  --background: #0b0e0f;
+  --foreground: #f4f6f2;
+  --card: #171b1f;
+  --card-foreground: #f4f6f2;
+  --popover: #1c2126;
+  --popover-foreground: #f4f6f2;
+  --primary: #b7ff45;
+  --primary-foreground: #10130f;
+  --secondary: #20262b;
+  --secondary-foreground: #f4f6f2;
+  --muted: #1c2126;
+  --muted-foreground: #8d9590;
+  --accent: #20262b;
+  --accent-foreground: #f4f6f2;
+  --destructive: #ff5a5f;
+  --destructive-foreground: #10130f;
+  --border: #2a3035;
+  --input: #2a3035;
+  --ring: #b7ff45;
+  --chart-1: #70a7ff;
+  --chart-2: #5ed12f;
+  --chart-3: #ffb43b;
+  --chart-4: #ff5a5f;
+  --chart-5: #a989ff;
+  --sidebar: #101315;
+  --sidebar-foreground: #aab1ad;
+  --sidebar-primary: #b7ff45;
+  --sidebar-primary-foreground: #10130f;
+  --sidebar-accent: #b7ff45;
+  --sidebar-accent-foreground: #111111;
+  --sidebar-border: #242a2e;
+  --sidebar-ring: #b7ff45;
 }
 
 @layer base {
@@ -127,6 +130,7 @@
   }
   html {
     @apply font-sans;
+    zoom: 1.2;
   }
 
   /* Custom Scrollbar Styles */
@@ -143,5 +147,14 @@
   }
   ::-webkit-scrollbar-thumb:hover {
     background: var(--muted-foreground);
+  }
+
+  /* Force active tab styling to bypass any Tailwind variant specificity bugs */
+  [data-slot="tabs-trigger"][data-active],
+  [data-slot="tabs-trigger"][aria-selected="true"],
+  [data-slot="tabs-trigger"][data-state="active"] {
+    background-color: var(--primary) !important;
+    color: var(--primary-foreground) !important;
+    border-color: transparent !important;
   }
 }

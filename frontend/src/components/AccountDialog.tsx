@@ -4,9 +4,16 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Edit, PlusCircle } from "lucide-react";
+import { Edit, PlusCircle, ArrowRightLeft, CreditCard } from "lucide-react";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { TransferDialog } from "@/components/TransferDialog";
+import { AddTransactionDialog } from "@/components/AddTransactionDialog";
+import { PayCreditBillDialog } from "@/components/PayCreditBillDialog";
+import { RepayLoanDialog } from "@/components/RepayLoanDialog";
+import { AddSalaryDialog } from "@/components/AddSalaryDialog";
 import { format } from "date-fns";
 import api from "@/lib/api";
+import { getAccountLogo } from "@/lib/utils";
 
 const ASSET_CLASSES: Record<string, string[]> = {
   "Mutual Funds": ["Equity", "Debt", "Hybrid", "Index", "Commodities"],
@@ -20,13 +27,15 @@ export function AccountDialog({
   account, 
   accounts, 
   recurring = [], 
-  onSuccess 
+  onSuccess,
+  children
 }: { 
   mode: 'add' | 'edit', 
   account?: any, 
   accounts: any[], 
   recurring?: any[], 
-  onSuccess: () => void 
+  onSuccess: () => void,
+  children?: any
 }) {
   const existingSip = useMemo(() => {
     if (mode === 'edit' && account) {
@@ -38,7 +47,7 @@ export function AccountDialog({
   const [open, setOpen] = useState(false);
   
   const [name, setName] = useState("");
-  const [type, setType] = useState("bank");
+  const [type, setType] = useState("savings");
   const [balance, setBalance] = useState("");
   const [assetClass, setAssetClass] = useState("");
   const [assetSubclass, setAssetSubclass] = useState("");
@@ -124,7 +133,7 @@ export function AccountDialog({
       } else {
         // Reset for add mode
         setName("");
-        setType("bank");
+        setType("savings");
         setBalance("");
         setAssetClass("");
         setAssetSubclass("");
@@ -183,7 +192,7 @@ export function AccountDialog({
         }
       }
       
-      if (type === "credit") {
+      if (type === "loan") {
         payload.credit_limit = creditLimit ? parseFloat(creditLimit) : null;
       }
       if (type === "company") {
@@ -265,47 +274,98 @@ export function AccountDialog({
 
   return (
     <Dialog open={open} onOpenChange={setOpen}>
-      <DialogTrigger render={
-        mode === 'add' ? (
-          <Button className="gap-2" />
-        ) : (
-          <Button variant="ghost" size="icon" className="h-8 w-8 text-muted-foreground hover:bg-muted hover:text-foreground" />
+      <DialogTrigger nativeButton={!children} render={
+        children || (
+          <Button 
+            className={mode === 'add' ? "gap-2" : "h-8 w-8 text-muted-foreground hover:bg-muted hover:text-foreground"}
+            variant={mode === 'add' ? "default" : "ghost"}
+            size={mode === 'add' ? "default" : "icon"}
+          >
+            {mode === 'add' ? (
+              <><PlusCircle className="w-4 h-4" /> Add Account</>
+            ) : (
+              <Edit className="h-4 w-4" />
+            )}
+          </Button>
         )
       }>
-        {mode === 'add' ? (
-          <><PlusCircle className="w-4 h-4" /> Add Account</>
-        ) : (
-          <Edit className="h-4 w-4" />
-        )}
       </DialogTrigger>
-      <DialogContent className="max-h-[90vh] overflow-y-auto">
+      <DialogContent className="sm:max-w-[425px]">
         <DialogHeader>
-          <DialogTitle>{mode === 'add' ? 'Add New Account' : 'Edit Account'}</DialogTitle>
+          <DialogTitle>{mode === 'add' ? 'Add New Account' : (account?.name ? `Edit ${account.name}` : 'Edit Account')}</DialogTitle>
           <DialogDescription>
-            {mode === 'add' ? 'Create a new bank account, cash wallet, or credit card.' : 'Update account details.'}
+            {mode === 'add' ? 'Create a new bank account, cash wallet, or credit card.' : 'Take actions or update account details.'}
           </DialogDescription>
         </DialogHeader>
-        <form onSubmit={handleSubmit} className="space-y-4 pt-4">
-          <div className="space-y-2">
-            <Label>Account Name</Label>
-            <Input 
-              value={name} 
-              onChange={(e) => setName(e.target.value)} 
-              placeholder="e.g. HDFC Bank, Groww, Motilal Oswal SIP"
-              required
-            />
-          </div>
 
+        <Tabs defaultValue={mode === 'edit' ? 'actions' : 'edit'} className="w-full mt-2">
+          {mode === 'edit' && account && (
+            <TabsList className="grid w-full grid-cols-2 mb-4">
+              <TabsTrigger value="actions">Take Action</TabsTrigger>
+              <TabsTrigger value="edit">Edit Details</TabsTrigger>
+            </TabsList>
+          )}
+
+          {mode === 'edit' && account && (
+            <TabsContent value="actions" className="space-y-3 pt-2 pb-4">
+              <div className="flex flex-col gap-3">
+                {(type === 'savings' || type === 'cash') && (
+                  <>
+                    <div className="border-b border-border/50 pb-6 mb-4">
+                      <h4 className="text-sm font-semibold mb-2 flex items-center gap-2"><PlusCircle className="w-4 h-4 text-green-500"/> Add Transaction</h4>
+                      <AddTransactionDialog inline={true} defaultAccountId={account?.id?.toString()} onAdd={() => { setOpen(false); onSuccess?.(); }} />
+                    </div>
+                    <div>
+                      <h4 className="text-sm font-semibold mb-2 flex items-center gap-2"><ArrowRightLeft className="w-4 h-4 text-blue-500"/> Transfer Money</h4>
+                      <TransferDialog inline={true} onTransfer={() => { setOpen(false); onSuccess?.(); }} />
+                    </div>
+                  </>
+                )}
+                {type === 'loan' && assetClass === 'Credit Card' && (
+                  <>
+                    <div className="border-b border-border/50 pb-6 mb-4">
+                      <h4 className="text-sm font-semibold mb-2 flex items-center gap-2"><PlusCircle className="w-4 h-4 text-green-500"/> Add Transaction</h4>
+                      <AddTransactionDialog inline={true} defaultAccountId={account?.id?.toString()} onAdd={() => { setOpen(false); onSuccess?.(); }} />
+                    </div>
+                    <div>
+                      <h4 className="text-sm font-semibold mb-2 flex items-center gap-2"><CreditCard className="w-4 h-4 text-blue-500"/> Pay Credit Bill</h4>
+                      <PayCreditBillDialog inline={true} creditAccount={account} onPay={() => { setOpen(false); onSuccess?.(); }} />
+                    </div>
+                  </>
+                )}
+                {type === 'loan' && assetClass !== 'Credit Card' && (
+                  <AddTransactionDialog inline={true} defaultAccountId={account?.id?.toString()} onAdd={() => { setOpen(false); onSuccess?.(); }} />
+                )}
+                {type === 'borrower' && (
+                  <RepayLoanDialog inline={true} borrowerAccount={account} onRepay={() => { setOpen(false); onSuccess?.(); }} />
+                )}
+                {type === 'company' && (
+                  <AddSalaryDialog inline={true} companyAccount={account} accounts={accounts} onAdd={() => { setOpen(false); onSuccess?.(); }} />
+                )}
+                {type === 'investment' && (
+                  <AddTransactionDialog inline={true} defaultAccountId={account?.id?.toString()} onAdd={() => { setOpen(false); onSuccess?.(); }} />
+                )}
+              </div>
+            </TabsContent>
+          )}
+
+          <TabsContent value="edit" className="mt-0">
+            <form onSubmit={handleSubmit} className="space-y-4">
           <div className="space-y-2">
             <Label>Type</Label>
-            <Select value={type} onValueChange={(val) => { if (val) setType(val); }}>
+            <Select value={type} onValueChange={(val) => { 
+              if (val) {
+                setType(val);
+                if (val === 'loan' && !assetClass) setAssetClass('Credit Card');
+              } 
+            }}>
               <SelectTrigger>
                 <SelectValue placeholder="Select type" />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="bank">Bank Account</SelectItem>
+                <SelectItem value="savings">Savings Account</SelectItem>
                 <SelectItem value="cash">Cash Wallet</SelectItem>
-                <SelectItem value="credit">Credit Card</SelectItem>
+                <SelectItem value="loan">Loan / Credit Card</SelectItem>
                 <SelectItem value="borrower">Friend / Contact</SelectItem>
                 <SelectItem value="company">Company</SelectItem>
                 <SelectItem value="investment">Investment / Brokerage</SelectItem>
@@ -313,7 +373,140 @@ export function AccountDialog({
             </Select>
           </div>
 
-          {(type !== "credit" && type !== "company" && !(type === "investment" && assetSubclass === "FD")) && (
+          {type === "loan" && (
+            <div className="space-y-2">
+              <Label>Loan Type</Label>
+              <Select value={assetClass} onValueChange={(val) => { if (val) setAssetClass(val); }}>
+                <SelectTrigger>
+                  <SelectValue placeholder="Select type" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="Credit Card">Credit Card</SelectItem>
+                  <SelectItem value="Consumer Loan">Consumer Loan</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+          )}
+
+          <div className="space-y-2">
+            <Label>{type === 'savings' ? 'Bank Name' : (type === 'loan' && assetClass === 'Credit Card' ? 'Credit Card' : 'Account Name')}</Label>
+            {type === 'savings' ? (
+              <Select value={name} onValueChange={(val) => setName(val || "")}>
+                <SelectTrigger>
+                  <SelectValue placeholder="Select Bank">
+                    {name && (
+                      <div className="flex items-center gap-2">
+                        {getAccountLogo(name) ? (
+                          <div className="w-5 h-5 flex items-center justify-center bg-white rounded-full overflow-hidden shrink-0">
+                            <img src={getAccountLogo(name)!} alt="" className="w-full h-full object-contain p-[2px]" />
+                          </div>
+                        ) : (
+                          <div className="w-5 h-5 flex items-center justify-center bg-muted text-muted-foreground rounded-full text-[8px] shrink-0">●</div>
+                        )}
+                        <span className="truncate">{name}</span>
+                      </div>
+                    )}
+                  </SelectValue>
+                </SelectTrigger>
+                <SelectContent>
+                  {[
+                    "State Bank of India (SBI)", "HDFC Bank", "ICICI Bank", "Axis Bank", 
+                    "Kotak Mahindra Bank", "Punjab National Bank (PNB)", "Bank of Baroda", 
+                    "Canara Bank", "Union Bank of India", "IDFC First Bank", "IndusInd Bank", 
+                    "Yes Bank", "Bank of India", "Central Bank of India", "Indian Bank", "UCO Bank",
+                    "Slice Bank", "Jupiter", "Fi Money", "Paytm Payments Bank", "Airtel Payments Bank", "AU Small Finance Bank"
+                  ].concat(
+                    (mode === 'edit' && name && ![
+                      "State Bank of India (SBI)", "HDFC Bank", "ICICI Bank", "Axis Bank", 
+                      "Kotak Mahindra Bank", "Punjab National Bank (PNB)", "Bank of Baroda", 
+                      "Canara Bank", "Union Bank of India", "IDFC First Bank", "IndusInd Bank", 
+                      "Yes Bank", "Bank of India", "Central Bank of India", "Indian Bank", "UCO Bank",
+                      "Slice Bank", "Jupiter", "Fi Money", "Paytm Payments Bank", "Airtel Payments Bank", "AU Small Finance Bank"
+                    ].includes(name)) ? [name] : []
+                  ).map(bank => (
+                    <SelectItem key={bank} value={bank}>
+                      <div className="flex items-center gap-2">
+                        {getAccountLogo(bank) ? (
+                          <div className="w-5 h-5 flex items-center justify-center bg-white rounded-full overflow-hidden shrink-0">
+                            <img src={getAccountLogo(bank)!} alt="" className="w-full h-full object-contain p-[2px]" />
+                          </div>
+                        ) : (
+                          <div className="w-5 h-5 flex items-center justify-center bg-muted text-muted-foreground rounded-full text-[8px] shrink-0">●</div>
+                        )}
+                        <span>{bank}</span>
+                      </div>
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            ) : type === 'loan' && assetClass === 'Credit Card' ? (
+              <Select value={name} onValueChange={(val) => setName(val || "")}>
+                <SelectTrigger>
+                  <SelectValue placeholder="Select Credit Card">
+                    {name && (
+                      <div className="flex items-center gap-2">
+                        {getAccountLogo(name) ? (
+                          <div className="w-5 h-5 flex items-center justify-center bg-white rounded-full overflow-hidden shrink-0">
+                            <img src={getAccountLogo(name)!} alt="" className="w-full h-full object-contain p-[2px]" />
+                          </div>
+                        ) : (
+                          <div className="w-5 h-5 flex items-center justify-center bg-muted text-muted-foreground rounded-full text-[8px] shrink-0">●</div>
+                        )}
+                        <span className="truncate">{name}</span>
+                      </div>
+                    )}
+                  </SelectValue>
+                </SelectTrigger>
+                <SelectContent>
+                  {[
+                    "Amazon Pay ICICI Credit Card", "Amazon Pay Later", "Slice Credit Card", "Stable Money Suryoday Credit Card",
+                    "HDFC Millennia Credit Card", "HDFC Regalia Credit Card", "HDFC Credit Card", 
+                    "SBI SimplyCLICK Credit Card", "SBI SimplySAVE Credit Card", "SBI Credit Card",
+                    "ICICI Coral Credit Card", "ICICI Platinum Credit Card", "ICICI Credit Card", 
+                    "Axis Flipkart Credit Card", "Axis Ace Credit Card", "Axis Credit Card",
+                    "Kotak League Credit Card", "Kotak Credit Card", 
+                    "IndusInd Tiger Credit Card", "IndusInd Legend Credit Card", "IndusInd Credit Card", 
+                    "IDFC First Millennia Credit Card", "IDFC First Wealth Credit Card",
+                    "OneCard", "CRED"
+                  ].concat(
+                    (mode === 'edit' && name && ![
+                      "Amazon Pay ICICI Credit Card", "Amazon Pay Later", "Slice Credit Card", "Stable Money Suryoday Credit Card",
+                      "HDFC Millennia Credit Card", "HDFC Regalia Credit Card", "HDFC Credit Card", 
+                      "SBI SimplyCLICK Credit Card", "SBI SimplySAVE Credit Card", "SBI Credit Card",
+                      "ICICI Coral Credit Card", "ICICI Platinum Credit Card", "ICICI Credit Card", 
+                      "Axis Flipkart Credit Card", "Axis Ace Credit Card", "Axis Credit Card",
+                      "Kotak League Credit Card", "Kotak Credit Card", 
+                      "IndusInd Tiger Credit Card", "IndusInd Legend Credit Card", "IndusInd Credit Card", 
+                      "IDFC First Millennia Credit Card", "IDFC First Wealth Credit Card",
+                      "OneCard", "CRED"
+                    ].includes(name)) ? [name] : []
+                  ).map(cc => (
+                    <SelectItem key={cc} value={cc}>
+                      <div className="flex items-center gap-2">
+                        {getAccountLogo(cc) ? (
+                          <div className="w-5 h-5 flex items-center justify-center bg-white rounded-full overflow-hidden shrink-0">
+                            <img src={getAccountLogo(cc)!} alt="" className="w-full h-full object-contain p-[2px]" />
+                          </div>
+                        ) : (
+                          <div className="w-5 h-5 flex items-center justify-center bg-muted text-muted-foreground rounded-full text-[8px] shrink-0">●</div>
+                        )}
+                        <span>{cc}</span>
+                      </div>
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            ) : (
+              <Input 
+                value={name} 
+                onChange={(e) => setName(e.target.value)} 
+                placeholder="e.g. HDFC Bank, Groww, Motilal Oswal SIP"
+                required
+              />
+            )}
+          </div>
+
+          {(type !== "loan" && type !== "company" && !(type === "investment" && assetSubclass === "FD")) && (
             <>
               <div className="space-y-2">
                 <Label>{type === 'borrower' ? 'Amount Owed to You (₹)' : (mode === 'edit' ? 'Current Balance (₹)' : 'Starting Balance (₹)')}</Label>
@@ -333,16 +526,18 @@ export function AccountDialog({
             </>
           )}
 
-          {type === "credit" && (
-            <div className="space-y-2 border-t pt-4 mt-2">
-              <Label>Credit Limit (Optional)</Label>
-              <Input 
-                type="number" 
-                step="0.01" 
-                value={creditLimit} 
-                onChange={(e) => setCreditLimit(e.target.value)} 
-                placeholder="e.g. 50000" 
-              />
+          {type === "loan" && (
+            <div className="space-y-4 border-t pt-4 mt-2">
+              <div className="space-y-2">
+                <Label>Credit Limit (Optional)</Label>
+                <Input 
+                  type="number" 
+                  step="0.01" 
+                  value={creditLimit} 
+                  onChange={(e) => setCreditLimit(e.target.value)} 
+                  placeholder="e.g. 50000" 
+                />
+              </div>
             </div>
           )}
 
@@ -420,7 +615,7 @@ export function AccountDialog({
                         </SelectTrigger>
                         <SelectContent>
                           <SelectItem value="none">None (External / Auto-deduct)</SelectItem>
-                          {accounts.filter(a => a.type === 'bank' || a.type === 'cash').map(acc => (
+                          {accounts.filter(a => a.type === 'savings' || a.type === 'cash').map(acc => (
                             <SelectItem key={acc.id} value={acc.id.toString()}>{acc.name} (₹{acc.balance.toFixed(2)})</SelectItem>
                           ))}
                         </SelectContent>
@@ -456,7 +651,7 @@ export function AccountDialog({
                       </SelectTrigger>
                       <SelectContent>
                         <SelectItem value="none">None (Already Deducted)</SelectItem>
-                        {accounts.filter(a => a.type === 'bank' || a.type === 'cash').map(acc => (
+                        {accounts.filter(a => a.type === 'savings' || a.type === 'cash').map(acc => (
                           <SelectItem key={acc.id} value={acc.id.toString()}>{acc.name} (₹{acc.balance.toFixed(2)})</SelectItem>
                         ))}
                       </SelectContent>
@@ -523,7 +718,7 @@ export function AccountDialog({
                     </SelectValue>
                   </SelectTrigger>
                   <SelectContent>
-                    {accounts.filter(a => a.type === 'bank' || a.type === 'cash').map((acc: any) => (
+                    {accounts.filter(a => a.type === 'savings' || a.type === 'cash').map((acc: any) => (
                       <SelectItem key={acc.id} value={acc.id.toString()}>{acc.name}</SelectItem>
                     ))}
                   </SelectContent>
@@ -535,7 +730,9 @@ export function AccountDialog({
           <Button type="submit" className="w-full" disabled={loading}>
             {loading ? "Saving..." : (mode === 'add' ? "Create Account" : "Save Changes")}
           </Button>
-        </form>
+            </form>
+          </TabsContent>
+        </Tabs>
       </DialogContent>
     </Dialog>
   );

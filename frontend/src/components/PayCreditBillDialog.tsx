@@ -11,7 +11,7 @@ import api from "@/lib/api";
 import { CreditCard } from "lucide-react";
 import { format } from "date-fns";
 
-export function PayCreditBillDialog({ creditAccount, onPay }: { creditAccount: any, onPay: () => void }) {
+export function PayCreditBillDialog({ creditAccount, onPay, inline }: { creditAccount: any, onPay: () => void, inline?: boolean }) {
   const [open, setOpen] = useState(false);
   const displayBalance = Math.abs(creditAccount.balance);
   
@@ -23,14 +23,14 @@ export function PayCreditBillDialog({ creditAccount, onPay }: { creditAccount: a
   const [loading, setLoading] = useState(false);
 
   useEffect(() => {
-    if (open) {
+    if (open || inline) {
       setPaymentMode("full");
       setAmount(displayBalance ? displayBalance.toString() : "");
       setDate(format(new Date(), "yyyy-MM-dd'T'HH:mm"));
       const fetchAccounts = async () => {
         try {
           const res = await api.get("/accounts");
-          const bankAccounts = res.data.filter((a: any) => ['bank', 'cash'].includes(a.type));
+          const bankAccounts = res.data.filter((a: any) => ['savings', 'cash'].includes(a.type));
           setAccounts(bankAccounts);
           if (bankAccounts.length > 0) {
             setBankAccountId(bankAccounts[0].id.toString());
@@ -41,7 +41,7 @@ export function PayCreditBillDialog({ creditAccount, onPay }: { creditAccount: a
       };
       fetchAccounts();
     }
-  }, [open, creditAccount, displayBalance]);
+  }, [open, inline, creditAccount, displayBalance]);
 
   const handleModeChange = (val: "full" | "custom") => {
     setPaymentMode(val);
@@ -76,27 +76,14 @@ export function PayCreditBillDialog({ creditAccount, onPay }: { creditAccount: a
     }
   };
 
-  return (
-    <Dialog open={open} onOpenChange={setOpen}>
-      <DialogTrigger render={
-        <Button variant="outline" size="sm" className="gap-1 mt-3 w-full border-blue-500/30 text-blue-500 hover:bg-blue-500/10">
-          <CreditCard className="w-4 h-4" /> Pay Bill
-        </Button>
-      } />
-      <DialogContent className="sm:max-w-[425px]">
-        <DialogHeader>
-          <DialogTitle>Pay Credit Bill</DialogTitle>
-          <DialogDescription>
-            Record a bill payment to {creditAccount.name}.
-          </DialogDescription>
-        </DialogHeader>
-        
+  const formContent = (
+    <div className="pt-2">
         {accounts.length === 0 ? (
           <div className="py-4 text-center text-muted-foreground text-sm">
             You need a bank or cash account to process a bill payment.
           </div>
         ) : (
-          <form onSubmit={handleSubmit} className="space-y-4 pt-4">
+          <form onSubmit={handleSubmit} className={inline ? "space-y-4" : "space-y-4 pt-4"}>
             <div className="space-y-2">
               <Label>Paid From Account</Label>
               <Select value={bankAccountId} onValueChange={(val) => { if (val) setBankAccountId(val); }}>
@@ -155,6 +142,28 @@ export function PayCreditBillDialog({ creditAccount, onPay }: { creditAccount: a
             </Button>
           </form>
         )}
+    </div>
+  );
+
+  if (inline) {
+    return formContent;
+  }
+
+  return (
+    <Dialog open={open} onOpenChange={setOpen}>
+      <DialogTrigger nativeButton={true} render={
+        <Button variant="outline" size="sm" className="gap-1 mt-3 w-full border-blue-500/30 text-blue-500 hover:bg-blue-500/10">
+          <CreditCard className="w-4 h-4" /> Pay Bill
+        </Button>
+      } />
+      <DialogContent className="sm:max-w-[425px]">
+        <DialogHeader>
+          <DialogTitle>Pay Credit Bill</DialogTitle>
+          <DialogDescription>
+            Record a bill payment to {creditAccount.name}.
+          </DialogDescription>
+        </DialogHeader>
+        {formContent}
       </DialogContent>
     </Dialog>
   );

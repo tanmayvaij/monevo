@@ -10,7 +10,7 @@ import api from "@/lib/api";
 import { ArrowRightLeft } from "lucide-react";
 import { format } from "date-fns";
 
-export function TransferDialog({ onTransfer }: { onTransfer: () => void }) {
+export function TransferDialog({ onTransfer, inline, children }: { onTransfer: () => void, inline?: boolean, children?: React.ReactNode }) {
   const [open, setOpen] = useState(false);
   const [amount, setAmount] = useState("");
   const [description, setDescription] = useState("");
@@ -26,23 +26,23 @@ export function TransferDialog({ onTransfer }: { onTransfer: () => void }) {
   };
 
   useEffect(() => {
-    if (open) {
+    if (open || inline) {
       setDate(format(new Date(), "yyyy-MM-dd'T'HH:mm"));
       const fetchAccounts = async () => {
-      try {
-        const res = await api.get("/accounts");
-        setAccounts(res.data);
-        if (res.data.length >= 2) {
-          setFromAccountId(res.data[0].id.toString());
-          setToAccountId(res.data[1].id.toString());
+        try {
+          const res = await api.get("/accounts");
+          setAccounts(res.data);
+          if (res.data.length >= 2) {
+            setFromAccountId(res.data[0].id.toString());
+            setToAccountId(res.data[1].id.toString());
+          }
+        } catch (err) {
+          console.error(err);
         }
-      } catch (err) {
-        console.error(err);
-      }
-    };
+      };
       fetchAccounts();
     }
-  }, [open]);
+  }, [open, inline]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -68,24 +68,14 @@ export function TransferDialog({ onTransfer }: { onTransfer: () => void }) {
     }
   };
 
-  return (
-    <Dialog open={open} onOpenChange={setOpen}>
-      <DialogTrigger render={<Button variant="outline" className="gap-2" />}>
-        <ArrowRightLeft className="w-4 h-4" /> Transfer
-      </DialogTrigger>
-      <DialogContent className="sm:max-w-[425px]">
-        <DialogHeader>
-          <DialogTitle>Transfer Funds</DialogTitle>
-          <DialogDescription>
-            Move money between your accounts or investments.
-          </DialogDescription>
-        </DialogHeader>
+  const formContent = (
+    <>
         {accounts.length < 2 ? (
           <div className="py-4 text-center text-muted-foreground text-sm">
             You need at least 2 accounts to make a transfer.
           </div>
         ) : (
-          <form onSubmit={handleSubmit} className="space-y-4 pt-4">
+          <form onSubmit={handleSubmit} className={inline ? "space-y-4" : "space-y-4 pt-4"}>
             <div className="space-y-2">
               <Label htmlFor="fromAccount">From Account</Label>
               <Select value={fromAccountId} onValueChange={(val) => { if (val) setFromAccountId(val); }}>
@@ -143,6 +133,28 @@ export function TransferDialog({ onTransfer }: { onTransfer: () => void }) {
             </Button>
           </form>
         )}
+    </>
+  );
+
+  if (inline) {
+    return formContent;
+  }
+
+  return (
+    <Dialog open={open} onOpenChange={setOpen}>
+      <DialogTrigger nativeButton={true} render={
+        children ? (children as React.ReactElement) : <Button variant="outline" className="gap-2 h-9" style={{ fontSize: '10px' }} />
+      }>
+        {children || <><ArrowRightLeft className="w-4 h-4" /> Transfer</>}
+      </DialogTrigger>
+      <DialogContent className="sm:max-w-[425px]">
+        <DialogHeader>
+          <DialogTitle>Transfer Funds</DialogTitle>
+          <DialogDescription>
+            Move money between your accounts or investments.
+          </DialogDescription>
+        </DialogHeader>
+        {formContent}
       </DialogContent>
     </Dialog>
   );

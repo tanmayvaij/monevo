@@ -10,7 +10,7 @@ import api from "@/lib/api";
 import { CheckCircle2 } from "lucide-react";
 import { format } from "date-fns";
 
-export function RepayLoanDialog({ borrowerAccount, onRepay }: { borrowerAccount: any, onRepay: () => void }) {
+export function RepayLoanDialog({ borrowerAccount, onRepay, inline }: { borrowerAccount: any, onRepay: () => void, inline?: boolean }) {
   const [open, setOpen] = useState(false);
   const isOwedToUs = borrowerAccount.balance > 0;
   const displayBalance = Math.abs(borrowerAccount.balance);
@@ -23,14 +23,14 @@ export function RepayLoanDialog({ borrowerAccount, onRepay }: { borrowerAccount:
   const [loading, setLoading] = useState(false);
 
   useEffect(() => {
-    if (open) {
+    if (open || inline) {
       setAmount(displayBalance ? displayBalance.toString() : "");
       setDescription(isOwedToUs ? `Split clear by ${borrowerAccount.name}` : `Split clear to ${borrowerAccount.name}`);
       setDate(format(new Date(), "yyyy-MM-dd'T'HH:mm"));
       const fetchAccounts = async () => {
         try {
           const res = await api.get("/accounts");
-          const bankAccounts = res.data.filter((a: any) => ['bank', 'cash'].includes(a.type));
+          const bankAccounts = res.data.filter((a: any) => ['savings', 'cash'].includes(a.type));
           setAccounts(bankAccounts);
           if (bankAccounts.length > 0) {
             setBankAccountId(bankAccounts[0].id.toString());
@@ -41,7 +41,7 @@ export function RepayLoanDialog({ borrowerAccount, onRepay }: { borrowerAccount:
       };
       fetchAccounts();
     }
-  }, [open, borrowerAccount, isOwedToUs, displayBalance]);
+  }, [open, inline, borrowerAccount, isOwedToUs, displayBalance]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -76,27 +76,14 @@ export function RepayLoanDialog({ borrowerAccount, onRepay }: { borrowerAccount:
     }
   };
 
-  return (
-    <Dialog open={open} onOpenChange={setOpen}>
-      <DialogTrigger render={
-        <Button variant="outline" size="sm" className="gap-1 mt-3 w-full border-orange-500/30 text-orange-500 hover:bg-orange-500/10">
-          <CheckCircle2 className="w-4 h-4" /> Settle Up
-        </Button>
-      } />
-      <DialogContent className="sm:max-w-[425px]">
-        <DialogHeader>
-          <DialogTitle>Settle Up</DialogTitle>
-          <DialogDescription>
-            {isOwedToUs ? `Record money received from ${borrowerAccount.name}.` : `Record money paid to ${borrowerAccount.name}.`}
-          </DialogDescription>
-        </DialogHeader>
-        
+  const formContent = (
+    <div className="pt-2">
         {accounts.length === 0 ? (
           <div className="py-4 text-center text-muted-foreground text-sm">
             You need a bank or cash account to process a settlement.
           </div>
         ) : (
-          <form onSubmit={handleSubmit} className="space-y-4 pt-4">
+          <form onSubmit={handleSubmit} className={inline ? "space-y-4" : "space-y-4 pt-4"}>
             <div className="space-y-2">
               <Label>{isOwedToUs ? "Received Into Account" : "Paid From Account"}</Label>
               <Select value={bankAccountId} onValueChange={(val) => { if (val) setBankAccountId(val); }}>
@@ -149,6 +136,28 @@ export function RepayLoanDialog({ borrowerAccount, onRepay }: { borrowerAccount:
             </Button>
           </form>
         )}
+    </div>
+  );
+
+  if (inline) {
+    return formContent;
+  }
+
+  return (
+    <Dialog open={open} onOpenChange={setOpen}>
+      <DialogTrigger nativeButton={true} render={
+        <Button variant="outline" size="sm" className="gap-1 mt-3 w-full border-orange-500/30 text-orange-500 hover:bg-orange-500/10">
+          <CheckCircle2 className="w-4 h-4" /> Settle Up
+        </Button>
+      } />
+      <DialogContent className="sm:max-w-[425px]">
+        <DialogHeader>
+          <DialogTitle>Settle Up</DialogTitle>
+          <DialogDescription>
+            {isOwedToUs ? `Record money received from ${borrowerAccount.name}.` : `Record money paid to ${borrowerAccount.name}.`}
+          </DialogDescription>
+        </DialogHeader>
+        {formContent}
       </DialogContent>
     </Dialog>
   );

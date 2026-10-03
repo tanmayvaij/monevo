@@ -9,7 +9,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import api from "@/lib/api";
 import { PlusCircle } from "lucide-react";
 
-export function AddTransactionDialog({ onAdd }: { onAdd: () => void }) {
+export function AddTransactionDialog({ onAdd, children, inline, defaultAccountId }: { onAdd: () => void, children?: React.ReactNode, inline?: boolean, defaultAccountId?: string }) {
   const getLocalDatetime = (dateStr?: string) => {
     const d = dateStr ? new Date(dateStr) : new Date();
     if (isNaN(d.getTime())) {
@@ -27,7 +27,7 @@ export function AddTransactionDialog({ onAdd }: { onAdd: () => void }) {
   const [category, setCategory] = useState("");
   const [description, setDescription] = useState("");
   const [date, setDate] = useState(getLocalDatetime());
-  const [accountId, setAccountId] = useState("");
+  const [accountId, setAccountId] = useState(defaultAccountId || "");
   const [toAccountId, setToAccountId] = useState("");
   const [accounts, setAccounts] = useState<any[]>([]);
   const [error, setError] = useState<string | null>(null);
@@ -44,7 +44,7 @@ export function AddTransactionDialog({ onAdd }: { onAdd: () => void }) {
         const res = await api.get("/accounts");
         setAccounts(res.data);
         if (res.data.length > 0) {
-          setAccountId(res.data[0].id.toString());
+          setAccountId(prev => prev || defaultAccountId || res.data[0].id.toString());
           const invAccounts = res.data.filter((a: any) => a.type === 'investment');
           if (invAccounts.length > 0) {
             setToAccountId(invAccounts[0].id.toString());
@@ -54,8 +54,8 @@ export function AddTransactionDialog({ onAdd }: { onAdd: () => void }) {
         console.error(err);
       }
     };
-    if (open) fetchAccounts();
-  }, [open]);
+    if (open || inline) fetchAccounts();
+  }, [open, inline]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -141,19 +141,8 @@ export function AddTransactionDialog({ onAdd }: { onAdd: () => void }) {
     }
   };
 
-  return (
-    <Dialog open={open} onOpenChange={setOpen}>
-      <DialogTrigger render={<Button className="gap-2" />}>
-        <PlusCircle className="w-4 h-4" /> Add Transaction
-      </DialogTrigger>
-      <DialogContent className="sm:max-w-[425px]">
-        <DialogHeader>
-          <DialogTitle>Add Transaction</DialogTitle>
-          <DialogDescription>
-            Record a new income or expense.
-          </DialogDescription>
-        </DialogHeader>
-        <form onSubmit={handleSubmit} className="space-y-4 pt-4">
+  const formContent = (
+    <form onSubmit={handleSubmit} className={inline ? "space-y-4" : "space-y-4 pt-4"}>
           <div className="space-y-2">
             <Label htmlFor="type">Type</Label>
             <Select value={type} onValueChange={(val) => { if (val) setType(val); }}>
@@ -358,6 +347,27 @@ export function AddTransactionDialog({ onAdd }: { onAdd: () => void }) {
           {error && <p className="text-sm text-destructive font-medium">{error}</p>}
           <Button type="submit" className="w-full">Add Transaction</Button>
         </form>
+  );
+
+  if (inline) {
+    return formContent;
+  }
+
+  return (
+    <Dialog open={open} onOpenChange={setOpen}>
+      <DialogTrigger nativeButton={true} render={
+        children ? (typeof children === 'function' ? undefined : (children as React.ReactElement)) : <Button className="gap-2" />
+      }>
+        {children || <><PlusCircle className="w-4 h-4" /> Add Transaction</>}
+      </DialogTrigger>
+      <DialogContent className="sm:max-w-[425px]">
+        <DialogHeader>
+          <DialogTitle>Add Transaction</DialogTitle>
+          <DialogDescription>
+            Record a new income or expense.
+          </DialogDescription>
+        </DialogHeader>
+        {formContent}
       </DialogContent>
     </Dialog>
   );
