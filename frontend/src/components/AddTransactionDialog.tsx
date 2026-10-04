@@ -235,7 +235,11 @@ export function AddTransactionDialog({ onAdd, children, inline, defaultAccountId
             <Input id="description" value={description} onChange={(e) => setDescription(e.target.value)} />
           </div>
 
-          {type === 'expense' && (
+          {type === 'expense' && (() => {
+            const selectedAccount = accounts.find(a => a.id.toString() === accountId);
+            const isExcludedAccount = ['borrower', 'company', 'investment', 'loan'].includes(selectedAccount?.type);
+            return !isExcludedAccount;
+          })() && (
             <div className="pt-2 pb-2 rounded-lg border border-border p-3 space-y-4 bg-muted/20">
               <div className="flex items-center space-x-2">
                 <input 

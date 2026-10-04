@@ -10,7 +10,16 @@ const didactGothic = Didact_Gothic({
 
 export const metadata: Metadata = {
   title: "Monevo - Personal Finance",
-  description: "Manage your personal finances efficiently with Monevo.",
+  manifest: "/manifest.json",
+  themeColor: "#000000",
+  appleWebApp: {
+    capable: true,
+    statusBarStyle: "default",
+    title: "Monevo",
+  },
+  formatDetection: {
+    telephone: false,
+  },
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {

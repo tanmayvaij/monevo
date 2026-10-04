@@ -30,6 +30,7 @@ class AccountCreate(BaseModel):
     salary_amount: Optional[float] = None
     salary_account_id: Optional[int] = None
     interest_rate: Optional[float] = None
+    compounding_frequency: Optional[str] = None
     maturity_date: Optional[datetime] = None
 
 class AccountUpdate(BaseModel):
@@ -43,6 +44,7 @@ class AccountUpdate(BaseModel):
     salary_amount: Optional[float] = None
     salary_account_id: Optional[int] = None
     interest_rate: Optional[float] = None
+    compounding_frequency: Optional[str] = None
     maturity_date: Optional[datetime] = None
     from_account_id: Optional[int] = None
 

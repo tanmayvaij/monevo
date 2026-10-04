@@ -68,6 +68,7 @@ export function AccountDialog({
   const [fdYears, setFdYears] = useState("");
   const [fdMonths, setFdMonths] = useState("");
   const [fdDays, setFdDays] = useState("");
+  const [compoundingFrequency, setCompoundingFrequency] = useState("monthly");
   
   const [loading, setLoading] = useState(false);
 
@@ -83,6 +84,7 @@ export function AccountDialog({
         setSalaryAmount(account.salary_amount ? account.salary_amount.toString() : "");
         setSalaryAccountId(account.salary_account_id ? account.salary_account_id.toString() : "");
         setInterestRate(account.interest_rate != null ? account.interest_rate.toString() : "");
+        setCompoundingFrequency(account.compounding_frequency || "monthly");
         
         setSipAmount(existingSip ? existingSip.amount.toString() : "");
         setSipDate(existingSip ? new Date(existingSip.next_run_date).getDate().toString() : "1");
@@ -141,6 +143,7 @@ export function AccountDialog({
         setSalaryAmount("");
         setSalaryAccountId("");
         setInterestRate("");
+        setCompoundingFrequency("monthly");
         setMaturityDate("");
         setSipAmount("");
         setSipDate("1");
@@ -181,6 +184,7 @@ export function AccountDialog({
           payload.asset_subclass = assetSubclass;
           if (assetSubclass === "FD") {
             if (interestRate) payload.interest_rate = parseFloat(interestRate) || null;
+            if (compoundingFrequency) payload.compounding_frequency = compoundingFrequency;
             if (fdDate && (fdYears || fdMonths || fdDays)) {
               const dateObj = new Date(fdDate);
               if (fdYears) dateObj.setFullYear(dateObj.getFullYear() + parseInt(fdYears));
@@ -292,61 +296,78 @@ export function AccountDialog({
       </DialogTrigger>
       <DialogContent className="sm:max-w-[425px]">
         <DialogHeader>
-          <DialogTitle>{mode === 'add' ? 'Add New Account' : (account?.name ? `Edit ${account.name}` : 'Edit Account')}</DialogTitle>
+          <DialogTitle>{mode === 'add' ? 'Add New Account' : (account?.name || 'Account Details')}</DialogTitle>
           <DialogDescription>
             {mode === 'add' ? 'Create a new bank account, cash wallet, or credit card.' : 'Take actions or update account details.'}
           </DialogDescription>
         </DialogHeader>
 
-        <Tabs defaultValue={mode === 'edit' ? 'actions' : 'edit'} className="w-full mt-2">
+        <Tabs defaultValue={mode === 'edit' ? ((type === 'savings' || type === 'cash' || type === 'loan' || type === 'borrower') ? 'transaction' : (assetSubclass === 'FD' ? 'edit' : 'actions')) : 'edit'} className="w-full mt-2">
           {mode === 'edit' && account && (
-            <TabsList className="grid w-full grid-cols-2 mb-4">
-              <TabsTrigger value="actions">Take Action</TabsTrigger>
-              <TabsTrigger value="edit">Edit Details</TabsTrigger>
+            <TabsList className={`grid w-full mb-4 ${(type === 'savings' || type === 'cash' || type === 'loan' || type === 'borrower') ? 'grid-cols-3' : (assetSubclass === 'FD' ? 'grid-cols-1' : 'grid-cols-2')}`}>
+              {(type === 'savings' || type === 'cash') ? (
+                <>
+                  <TabsTrigger value="transaction" className="text-xs sm:text-sm">Log Txn</TabsTrigger>
+                  <TabsTrigger value="transfer" className="text-xs sm:text-sm">Transfer</TabsTrigger>
+                </>
+              ) : type === 'loan' ? (
+                <>
+                  <TabsTrigger value="transaction" className="text-xs sm:text-sm">Log Txn</TabsTrigger>
+                  <TabsTrigger value="transfer" className="text-xs sm:text-sm">{assetClass === 'Credit Card' ? 'Pay Bill' : 'Repayment'}</TabsTrigger>
+                </>
+              ) : type === 'borrower' ? (
+                <>
+                  <TabsTrigger value="transaction" className="text-xs sm:text-sm">Log Txn</TabsTrigger>
+                  <TabsTrigger value="transfer" className="text-xs sm:text-sm">Clear Split</TabsTrigger>
+                </>
+              ) : assetSubclass !== 'FD' ? (
+                <TabsTrigger value="actions" className="text-xs sm:text-sm">{type === 'investment' ? 'Invest' : 'Take Action'}</TabsTrigger>
+              ) : null}
+              <TabsTrigger value="edit" className="text-xs sm:text-sm">Edit</TabsTrigger>
             </TabsList>
           )}
 
           {mode === 'edit' && account && (
-            <TabsContent value="actions" className="space-y-3 pt-2 pb-4">
-              <div className="flex flex-col gap-3">
-                {(type === 'savings' || type === 'cash') && (
-                  <>
-                    <div className="border-b border-border/50 pb-6 mb-4">
-                      <h4 className="text-sm font-semibold mb-2 flex items-center gap-2"><PlusCircle className="w-4 h-4 text-green-500"/> Add Transaction</h4>
-                      <AddTransactionDialog inline={true} defaultAccountId={account?.id?.toString()} onAdd={() => { setOpen(false); onSuccess?.(); }} />
-                    </div>
-                    <div>
-                      <h4 className="text-sm font-semibold mb-2 flex items-center gap-2"><ArrowRightLeft className="w-4 h-4 text-blue-500"/> Transfer Money</h4>
-                      <TransferDialog inline={true} onTransfer={() => { setOpen(false); onSuccess?.(); }} />
-                    </div>
-                  </>
-                )}
-                {type === 'loan' && assetClass === 'Credit Card' && (
-                  <>
-                    <div className="border-b border-border/50 pb-6 mb-4">
-                      <h4 className="text-sm font-semibold mb-2 flex items-center gap-2"><PlusCircle className="w-4 h-4 text-green-500"/> Add Transaction</h4>
-                      <AddTransactionDialog inline={true} defaultAccountId={account?.id?.toString()} onAdd={() => { setOpen(false); onSuccess?.(); }} />
-                    </div>
-                    <div>
-                      <h4 className="text-sm font-semibold mb-2 flex items-center gap-2"><CreditCard className="w-4 h-4 text-blue-500"/> Pay Credit Bill</h4>
+            <>
+              {(type === 'savings' || type === 'cash' || type === 'loan' || type === 'borrower') ? (
+                <>
+                  <TabsContent value="transaction" className="pt-2 pb-2">
+                    <AddTransactionDialog inline={true} defaultAccountId={account?.id?.toString()} onAdd={() => { setOpen(false); onSuccess?.(); }} />
+                  </TabsContent>
+                  <TabsContent value="transfer" className="pt-2 pb-2">
+                    {(type === 'savings' || type === 'cash') && (
+                      <TransferDialog inline={true} defaultFromAccountId={account?.id?.toString()} onTransfer={() => { setOpen(false); onSuccess?.(); }} />
+                    )}
+                    {type === 'loan' && assetClass === 'Credit Card' && (
                       <PayCreditBillDialog inline={true} creditAccount={account} onPay={() => { setOpen(false); onSuccess?.(); }} />
-                    </div>
-                  </>
-                )}
-                {type === 'loan' && assetClass !== 'Credit Card' && (
-                  <AddTransactionDialog inline={true} defaultAccountId={account?.id?.toString()} onAdd={() => { setOpen(false); onSuccess?.(); }} />
-                )}
-                {type === 'borrower' && (
-                  <RepayLoanDialog inline={true} borrowerAccount={account} onRepay={() => { setOpen(false); onSuccess?.(); }} />
-                )}
-                {type === 'company' && (
-                  <AddSalaryDialog inline={true} companyAccount={account} accounts={accounts} onAdd={() => { setOpen(false); onSuccess?.(); }} />
-                )}
-                {type === 'investment' && (
-                  <AddTransactionDialog inline={true} defaultAccountId={account?.id?.toString()} onAdd={() => { setOpen(false); onSuccess?.(); }} />
-                )}
-              </div>
-            </TabsContent>
+                    )}
+                    {type === 'loan' && assetClass !== 'Credit Card' && (
+                      <TransferDialog inline={true} defaultToAccountId={account?.id?.toString()} onTransfer={() => { setOpen(false); onSuccess?.(); }} />
+                    )}
+                    {type === 'borrower' && (
+                      <RepayLoanDialog inline={true} borrowerAccount={account} onRepay={() => { setOpen(false); onSuccess?.(); }} />
+                    )}
+                  </TabsContent>
+                </>
+              ) : (
+                <TabsContent value="actions" className="pt-2 pb-2">
+                  <div className="flex flex-col gap-3">
+                    {type === 'investment' && assetSubclass !== 'FD' && (
+                      <TransferDialog 
+                        inline={true} 
+                        defaultToAccountId={account?.id?.toString()} 
+                        fixedAmount={existingSip ? existingSip.amount : undefined}
+                        fixedFromAccountId={existingSip?.account_id ? existingSip.account_id.toString() : undefined}
+                        onTransfer={() => { setOpen(false); onSuccess?.(); }} 
+                      />
+                    )}
+                    {type === 'company' && (
+                      <AddSalaryDialog inline={true} companyAccount={account} accounts={accounts} onAdd={() => { setOpen(false); onSuccess?.(); }} />
+                    )}
+                  </div>
+                </TabsContent>
+              )}
+            </>
           )}
 
           <TabsContent value="edit" className="mt-0">
@@ -691,6 +712,21 @@ export function AccountDialog({
                       onChange={(e) => setInterestRate(e.target.value)} 
                       placeholder="e.g. 8.1" 
                     />
+                  </div>
+                  
+                  <div className="space-y-2">
+                    <Label>Compounding</Label>
+                    <Select value={compoundingFrequency} onValueChange={(val) => { if (val) setCompoundingFrequency(val); }}>
+                      <SelectTrigger>
+                        <SelectValue placeholder="Select frequency" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="monthly">Monthly</SelectItem>
+                        <SelectItem value="quarterly">Quarterly</SelectItem>
+                        <SelectItem value="annually">Annually</SelectItem>
+                        <SelectItem value="at_maturity">At Maturity</SelectItem>
+                      </SelectContent>
+                    </Select>
                   </div>
                 </>
               )}

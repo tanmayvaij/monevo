@@ -31,6 +31,7 @@ class Account(Base):
     salary_amount = Column(Float, nullable=True)
     salary_account_id = Column(Integer, ForeignKey("accounts.id"), nullable=True)
     interest_rate = Column(Float, nullable=True)
+    compounding_frequency = Column(String, nullable=True)
     maturity_date = Column(DateTime, nullable=True)
     user_id = Column(Integer, ForeignKey("users.id"))
     

@@ -283,7 +283,7 @@ def get_finance_summary(db: Session = Depends(database.get_db), current_user: mo
     total_expense = sum(t.amount for t in transactions if t.type == 'expense')
     
     accounts = db.query(models.Account).filter(models.Account.user_id == current_user.id).all()
-    liquid_acc_ids = {a.id for a in accounts if a.type in ['bank', 'cash']}
+    liquid_acc_ids = {a.id for a in accounts if a.type in ['savings', 'cash']}
     
     # Calculate Balance & Networth History
     balance_history_map = {}
@@ -414,9 +414,17 @@ def get_finance_summary(db: Session = Depends(database.get_db), current_user: mo
         acc_txs = [t for t in transactions if t.account_id == acc.id]
         to_acc_txs = [t for t in transactions if t.to_account_id == acc.id]
         
-        acc_inflows = sum(t.amount for t in acc_txs if t.type in ['income', 'investment_withdrawn', 'loan_repaid', 'initial_investment', 'initial_loan_given', 'opening_balance', 'reimbursement_received', 'initial_receivable']) + \
+        inflow_types = ['income', 'investment_withdrawn', 'loan_repaid', 'initial_investment', 'initial_loan_given', 'reimbursement_received', 'initial_receivable']
+        outflow_types = ['expense', 'investment', 'loan_given', 'transfer', 'reimbursable_expense']
+        
+        if acc.type in ['loan', 'credit']:
+            outflow_types.append('opening_balance')
+        else:
+            inflow_types.append('opening_balance')
+            
+        acc_inflows = sum(t.amount for t in acc_txs if t.type in inflow_types) + \
                       sum(t.amount for t in to_acc_txs if t.type in ['transfer', 'investment'])
-        acc_outflows = sum(t.amount for t in acc_txs if t.type in ['expense', 'investment', 'loan_given', 'transfer', 'reimbursable_expense'])
+        acc_outflows = sum(t.amount for t in acc_txs if t.type in outflow_types)
         
         account_balances.append({
             "id": acc.id,
@@ -428,13 +436,15 @@ def get_finance_summary(db: Session = Depends(database.get_db), current_user: mo
             "salary_amount": acc.salary_amount,
             "salary_account_id": acc.salary_account_id,
             "interest_rate": acc.interest_rate,
+            "compounding_frequency": acc.compounding_frequency,
             "maturity_date": acc.maturity_date,
             "balance": acc_inflows - acc_outflows,
             "total_income_given": sum(t.amount for t in to_acc_txs if t.type == 'income')
         })
         
-    liquid_balance = sum(acc['balance'] for acc in account_balances if acc['type'] in ['bank', 'cash'])
+    liquid_balance = sum(acc['balance'] for acc in account_balances if acc['type'] in ['savings', 'cash'])
     credit_debt = sum(acc['balance'] for acc in account_balances if acc['type'] == 'credit')
+    loan_debt = sum(acc['balance'] for acc in account_balances if acc['type'] == 'loan')
     
     invested_accounts_balance = sum(acc['balance'] for acc in account_balances if acc['type'] == 'investment')
     legacy_invested = sum(t.amount for t in transactions if t.type in ['investment', 'initial_investment'] and t.to_account_id is None) - sum(t.amount for t in transactions if t.type == 'investment_withdrawn')
@@ -449,7 +459,7 @@ def get_finance_summary(db: Session = Depends(database.get_db), current_user: mo
     
     total_lent = total_owed_to_me - total_i_owe
     
-    net_worth = liquid_balance + total_invested + total_lent + credit_debt
+    net_worth = liquid_balance + total_invested + total_lent + credit_debt + loan_debt
     
     monthly_data = {}
     daily_data = {}
