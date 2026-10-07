@@ -32,7 +32,7 @@ export default function DashboardPage() {
   
   const totalDebt = useMemo(() => {
     return summary?.accounts?.reduce((sum: number, acc: any) => {
-      if ((acc.type === 'loan' || acc.type === 'borrower') && acc.balance < 0) {
+      if ((acc.type === 'loan' || acc.type === 'borrower' || acc.type === 'company') && acc.balance < 0) {
         return sum + Math.abs(acc.balance);
       }
       return sum;

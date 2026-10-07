@@ -427,7 +427,7 @@ def get_finance_summary(db: Session = Depends(database.get_db), current_user: mo
             inflow_types.append('opening_balance')
             
         acc_inflows = sum(t.amount for t in acc_txs if t.type in inflow_types) + \
-                      sum(t.amount for t in to_acc_txs if t.type in ['transfer', 'investment'])
+                      sum(t.amount for t in to_acc_txs if t.type in ['transfer', 'investment', 'loan_given', 'initial_loan_given', 'reimbursable_expense', 'initial_receivable'])
         acc_outflows = sum(t.amount for t in acc_txs if t.type in outflow_types) + \
                        sum(t.amount for t in to_acc_txs if t.type in ['loan_repaid', 'reimbursement_received', 'investment_withdrawn'])
         

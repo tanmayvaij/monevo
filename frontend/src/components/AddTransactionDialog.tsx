@@ -123,7 +123,7 @@ export function AddTransactionDialog({ onAdd, children, inline, defaultAccountId
           description,
           date: date,
           account_id: accountId ? parseInt(accountId) : null,
-          to_account_id: (type === 'investment' || type === 'transfer' || type === 'loan_given' || type === 'loan_repaid' || type === 'reimbursable_expense' || type === 'reimbursement_received' || type === 'income') && toAccountId ? parseInt(toAccountId) : null,
+          to_account_id: (type === 'investment' || type === 'transfer' || type === 'loan_given' || type === 'loan_repaid' || type === 'reimbursable_expense' || type === 'reimbursement_received' || type === 'income') && toAccountId && toAccountId !== 'none' ? parseInt(toAccountId) : null,
         });
       }
       
@@ -194,6 +194,7 @@ export function AddTransactionDialog({ onAdd, children, inline, defaultAccountId
                   </SelectValue>
                 </SelectTrigger>
                 <SelectContent>
+                  <SelectItem value="none">None</SelectItem>
                   {accounts
                     .filter(acc => {
                       if (type === 'income') return acc.type === 'company' || acc.type === 'borrower';
@@ -237,7 +238,7 @@ export function AddTransactionDialog({ onAdd, children, inline, defaultAccountId
 
           {type === 'expense' && (() => {
             const selectedAccount = accounts.find(a => a.id.toString() === accountId);
-            const isExcludedAccount = ['borrower', 'company', 'investment', 'loan'].includes(selectedAccount?.type);
+            const isExcludedAccount = ['borrower', 'company', 'investment'].includes(selectedAccount?.type);
             return !isExcludedAccount;
           })() && (
             <div className="pt-2 pb-2 rounded-lg border border-border p-3 space-y-4 bg-muted/20">
