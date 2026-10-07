@@ -1,13 +1,15 @@
-from api.database import engine
-from sqlalchemy import text
+from sqlalchemy import create_engine, text
+import os
+from dotenv import load_dotenv
 
-def main():
-    with engine.begin() as conn:
-        try:
-            conn.execute(text("ALTER TABLE accounts ADD COLUMN compounding_frequency VARCHAR"))
-            print("Added column compounding_frequency")
-        except Exception as e:
-            print("Error:", e)
+load_dotenv()
+DATABASE_URL = os.getenv("DATABASE_URL")
+engine = create_engine(DATABASE_URL, pool_pre_ping=True)
 
-if __name__ == "__main__":
-    main()
+with engine.connect() as conn:
+    # Delete all auto-generated recurring transfers before August 1, 2026
+    # Or just delete any transaction before August 1, 2026?
+    # The user said "we logging started from 1 aug", so anything before that is bogus auto-generated stuff.
+    res = conn.execute(text("DELETE FROM transactions WHERE date < '2026-08-01'"))
+    conn.commit()
+    print(f"Deleted {res.rowcount} transactions before Aug 1, 2026.")

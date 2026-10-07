@@ -19,7 +19,8 @@ async def process_recurring_transactions():
     print(f"[{datetime.now()}] Processing recurring transactions...")
     try:
         db: Session = SessionLocal()
-        now = datetime.now(timezone.utc)
+        # RecurringTransaction.next_run_date is offset-naive in the DB
+        now = datetime.now(timezone.utc).replace(tzinfo=None)
         
         due_transactions = db.query(RecurringTransaction).filter(
             RecurringTransaction.is_active == True,
@@ -88,7 +89,8 @@ async def send_weekly_emails():
     try:
         db: Session = SessionLocal()
         users = db.query(User).filter(User.email_notifications_enabled == True).all()
-        week_ago = datetime.now(timezone.utc) - timedelta(days=7)
+        # Transaction.date is offset-naive in the DB
+        week_ago = datetime.now(timezone.utc).replace(tzinfo=None) - timedelta(days=7)
         
         for user in users:
             txs = db.query(Transaction).filter(
@@ -118,7 +120,7 @@ _scheduler = AsyncIOScheduler()
 
 async def start_scheduler():
     # Process recurring transactions every hour
-    _scheduler.add_job(process_recurring_transactions, CronTrigger(minute=0))
+    # _scheduler.add_job(process_recurring_transactions, CronTrigger(minute=0))
     # Send daily emails at 8:00 AM UTC
     _scheduler.add_job(send_daily_emails, CronTrigger(hour=8, minute=0))
     # Send weekly emails every Sunday at 9:00 AM UTC

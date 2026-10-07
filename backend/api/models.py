@@ -8,7 +8,6 @@ class User(Base):
 
     id = Column(Integer, primary_key=True, index=True)
     email = Column(String, unique=True, index=True)
-    hashed_password = Column(String)
     full_name = Column(String)
     currency = Column(String, default="USD", server_default="USD")
     email_notifications_enabled = Column(Boolean, default=True, server_default="1")

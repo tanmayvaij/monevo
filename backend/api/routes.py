@@ -4,6 +4,11 @@ from fastapi.security import OAuth2PasswordBearer, OAuth2PasswordRequestForm
 from jose import JWTError, jwt
 from . import schemas, models, auth, database
 from datetime import timedelta, datetime, timezone
+from firebase_admin import auth as firebase_auth
+from pydantic import BaseModel
+
+class FirebaseTokenRequest(BaseModel):
+    token: str
 
 router = APIRouter()
 
@@ -28,31 +33,30 @@ def get_current_user(token: str = Depends(oauth2_scheme), db: Session = Depends(
         raise credentials_exception
     return user
 
-@router.post("/auth/register", response_model=schemas.UserResponse)
-def register(user: schemas.UserCreate, db: Session = Depends(database.get_db)):
-    db_user = db.query(models.User).filter(models.User.email == user.email).first()
-    if db_user:
-        raise HTTPException(status_code=400, detail="Email already registered")
-    
-    hashed_password = auth.get_password_hash(user.password)
-    new_user = models.User(email=user.email, hashed_password=hashed_password, full_name=user.full_name)
-    db.add(new_user)
-    db.commit()
-    db.refresh(new_user)
-    return new_user
+@router.post("/auth/firebase", response_model=schemas.Token)
+def firebase_login(request: FirebaseTokenRequest, db: Session = Depends(database.get_db)):
+    try:
+        decoded_token = firebase_auth.verify_id_token(request.token)
+        email = decoded_token.get("email")
+        if not email:
+            raise HTTPException(status_code=400, detail="Firebase token does not contain an email")
+            
+        user = db.query(models.User).filter(models.User.email == email).first()
+        if not user:
+            # Create user if it doesn't exist
+            name = decoded_token.get("name", "")
+            user = models.User(email=email, full_name=name)
+            db.add(user)
+            db.commit()
+            db.refresh(user)
+            
+        access_token = auth.create_access_token(data={"sub": user.email})
+        refresh_token = auth.create_refresh_token(data={"sub": user.email})
+        return {"access_token": access_token, "token_type": "bearer", "refresh_token": refresh_token}
+    except Exception as e:
+        raise HTTPException(status_code=401, detail=f"Invalid Firebase token: {str(e)}")
 
-@router.post("/auth/login", response_model=schemas.Token)
-def login(form_data: OAuth2PasswordRequestForm = Depends(), db: Session = Depends(database.get_db)):
-    user = db.query(models.User).filter(models.User.email == form_data.username).first()
-    if not user or not auth.verify_password(form_data.password, user.hashed_password):
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Incorrect email or password",
-            headers={"WWW-Authenticate": "Bearer"},
-        )
-    access_token = auth.create_access_token(data={"sub": user.email})
-    refresh_token = auth.create_refresh_token(data={"sub": user.email})
-    return {"access_token": access_token, "token_type": "bearer", "refresh_token": refresh_token}
+
 
 @router.post("/auth/refresh", response_model=schemas.Token)
 def refresh_token(request: schemas.RefreshTokenRequest, db: Session = Depends(database.get_db)):
@@ -424,7 +428,8 @@ def get_finance_summary(db: Session = Depends(database.get_db), current_user: mo
             
         acc_inflows = sum(t.amount for t in acc_txs if t.type in inflow_types) + \
                       sum(t.amount for t in to_acc_txs if t.type in ['transfer', 'investment'])
-        acc_outflows = sum(t.amount for t in acc_txs if t.type in outflow_types)
+        acc_outflows = sum(t.amount for t in acc_txs if t.type in outflow_types) + \
+                       sum(t.amount for t in to_acc_txs if t.type in ['loan_repaid', 'reimbursement_received', 'investment_withdrawn'])
         
         account_balances.append({
             "id": acc.id,
@@ -447,7 +452,7 @@ def get_finance_summary(db: Session = Depends(database.get_db), current_user: mo
     loan_debt = sum(acc['balance'] for acc in account_balances if acc['type'] == 'loan')
     
     invested_accounts_balance = sum(acc['balance'] for acc in account_balances if acc['type'] == 'investment')
-    legacy_invested = sum(t.amount for t in transactions if t.type in ['investment', 'initial_investment'] and t.to_account_id is None) - sum(t.amount for t in transactions if t.type == 'investment_withdrawn')
+    legacy_invested = sum(t.amount for t in transactions if t.type == 'investment' and t.to_account_id is None) - sum(t.amount for t in transactions if t.type == 'investment_withdrawn' and t.to_account_id is None)
     total_invested = invested_accounts_balance + legacy_invested
     
     legacy_total_lent = sum(t.amount for t in transactions if t.type in ['loan_given', 'initial_loan_given', 'reimbursable_expense', 'initial_receivable']) - sum(t.amount for t in transactions if t.type in ['loan_repaid', 'reimbursement_received'])

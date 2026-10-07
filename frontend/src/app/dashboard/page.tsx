@@ -314,7 +314,10 @@ export default function DashboardPage() {
   const currentMonthSavingsNum = currentMonthData.income - currentMonthData.expense;
   const savingsRateNum = currentMonthData.income > 0 ? ((currentMonthSavingsNum / currentMonthData.income) * 100).toFixed(1) : 0;
 
-  const mostFreqCategory = Array.from(categoryTxCountMap.entries()).sort((a, b) => b[1] - a[1])[0]?.[0] || 'None';
+  const mostFreqCategory = Array.from(categoryTxCountMap.entries()).sort((a, b) => {
+    if (b[1] !== a[1]) return b[1] - a[1]; // Sort by frequency
+    return (categoryExpensesMap.get(b[0]) || 0) - (categoryExpensesMap.get(a[0]) || 0); // Tie-breaker: sort by amount
+  })[0]?.[0] || 'None';
   
   const [selYear, selMonth] = selectedMonth.split('-');
   const isCurrentMonth = new Date().getMonth() === parseInt(selMonth) - 1 && new Date().getFullYear() === parseInt(selYear);

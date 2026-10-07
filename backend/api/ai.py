@@ -234,15 +234,23 @@ def chat_with_assistant(request: ChatRequest, db: Session = Depends(database.get
     MAX_ITERATIONS = 3
     
     for _ in range(MAX_ITERATIONS):
-        response = client.models.generate_content(
-            model='gemini-3.5-flash',
-            contents=contents,
-            config=types.GenerateContentConfig(
-                system_instruction=system_instruction,
-                tools=[tool_get_net_worth],
-                temperature=0.7,
+        try:
+            response = client.models.generate_content(
+                model='gemini-3.5-flash',
+                contents=contents,
+                config=types.GenerateContentConfig(
+                    system_instruction=system_instruction,
+                    tools=[tool_get_net_worth],
+                    temperature=0.7,
+                )
             )
-        )
+        except Exception as e:
+            print(f"Gemini API Error: {e}")
+            text = "I'm currently experiencing high demand and couldn't process that right now. Please try again in a few moments!"
+            assistant_msg = models.ChatMessage(user_id=current_user.id, session_id=session_id, role="assistant", content=text)
+            db.add(assistant_msg)
+            db.commit()
+            return {"role": "assistant", "content": text, "session_id": session_id}
 
         if not response.function_calls:
             text = response.text if response.text else "Done! Anything else?"

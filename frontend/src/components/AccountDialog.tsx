@@ -599,55 +599,10 @@ export function AccountDialog({
                 </div>
               )}
 
+              {/* SIP feature temporarily disabled 
               {assetSubclass && assetSubclass !== "FD" && (
-                <div className="space-y-4 border-t pt-4 mt-2">
-                  <h4 className="text-sm font-medium text-foreground">Monthly SIP Configuration (Optional)</h4>
-                  
-                  <div className="grid grid-cols-2 gap-4">
-                    <div className="space-y-2">
-                      <Label>SIP Amount / Month</Label>
-                      <Input 
-                        type="number" 
-                        step="0.01" 
-                        value={sipAmount} 
-                        onChange={(e) => setSipAmount(e.target.value)} 
-                        placeholder="e.g. 5000" 
-                      />
-                    </div>
-                    <div className="space-y-2">
-                      <Label>SIP Date (1-31)</Label>
-                      <Input 
-                        type="number" 
-                        min="1" max="31"
-                        value={sipDate} 
-                        onChange={(e) => setSipDate(e.target.value)} 
-                      />
-                    </div>
-                  </div>
-                  
-                  {sipAmount && (
-                    <div className="space-y-2">
-                      <Label>Deduct SIP From Account</Label>
-                      <Select value={sipSourceAccountId} onValueChange={(val) => { if (val) setSipSourceAccountId(val); }}>
-                        <SelectTrigger>
-                          <SelectValue placeholder="Select bank/cash account">
-                            {sipSourceAccountId === "none" ? "None (External)" : sipSourceAccountId ? accounts.find(a => a.id.toString() === sipSourceAccountId)?.name : "Select source account"}
-                          </SelectValue>
-                        </SelectTrigger>
-                        <SelectContent>
-                          <SelectItem value="none">None (External / Auto-deduct)</SelectItem>
-                          {accounts.filter(a => a.type === 'savings' || a.type === 'cash').map(acc => (
-                            <SelectItem key={acc.id} value={acc.id.toString()}>{acc.name} (₹{acc.balance.toFixed(2)})</SelectItem>
-                          ))}
-                        </SelectContent>
-                      </Select>
-                      <p className="text-xs text-muted-foreground mt-1 pb-2">
-                        This will automatically log a recurring investment transaction on this date every month. {mode === 'edit' && "Set amount to 0 or leave empty to disable SIP."}
-                      </p>
-                    </div>
-                  )}
-                </div>
-              )}
+                ...
+              )} */}
               
               {assetSubclass === "FD" && (
                 <>

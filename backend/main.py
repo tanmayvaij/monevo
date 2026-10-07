@@ -7,6 +7,11 @@ from api import routes, database, models, auth, ai, tasks, mail, mail_routes
 from api.database import get_db
 from api.scheduler import start_scheduler
 from contextlib import asynccontextmanager
+import firebase_admin
+from firebase_admin import credentials
+
+cred = credentials.Certificate("monevo.serviceaccount.json")
+firebase_admin.initialize_app(cred)
 
 @asynccontextmanager
 async def run_daily_jobs():

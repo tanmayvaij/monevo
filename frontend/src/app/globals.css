@@ -130,7 +130,23 @@
   }
   html {
     @apply font-sans;
-    zoom: 1.2;
+  }
+
+  /* Fluid scaling to maintain exact proportions on ALL devices */
+  @media (max-width: 767px) {
+    html {
+      font-size: 4.1vw; /* 16px at 390px (standard mobile width) */
+    }
+  }
+  @media (min-width: 768px) and (max-width: 1500px) {
+    html {
+      font-size: 1.06vw; /* 16px at 1500px */
+    }
+  }
+  @media (min-width: 1500px) {
+    html {
+      font-size: 16px;
+    }
   }
 
   /* Custom Scrollbar Styles */

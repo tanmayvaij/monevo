@@ -5,9 +5,9 @@
   --red:#f0444f;--blue:#3985f5;--orange:#f2a51a;
 }
 body{margin:0;background:linear-gradient(135deg,#f7f9fe 0%,#f1f5fb 100%);color:var(--text);
-font-family:var(--font-sans), sans-serif}
+font-family:var(--font-sans), sans-serif; -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; text-rendering: optimizeLegibility;}
 button{font:inherit}.app{display:flex;min-height:100vh}
-.sidebar{display:none;width:196px;position:fixed;left:0;top:0;bottom:0;background:rgba(250,251,255,.9);
+.sidebar{display:flex;flex-direction:column;width:196px;position:fixed;left:0;top:0;bottom:0;background:rgba(250,251,255,.9);
 border-right:1px solid #e8edf5;padding:18px 15px;z-index:2}
 .brand{display:flex;align-items:center;gap:10px;font-weight:800;font-size:17px;margin:0 3px 23px}
 .brandmark{width:35px;height:35px;border-radius:50%;display:grid;place-items:center;color:white;
@@ -18,7 +18,7 @@ background:linear-gradient(135deg,#9348ff,#5c32e9);font-weight:900;font-size:17p
 .profile{position:absolute;bottom:17px;left:17px;right:14px;display:flex;gap:9px;align-items:center}
 .avatar{width:34px;height:34px;border-radius:50%;background:#1e1a65;color:#fff;display:grid;place-items:center;font-weight:700}
 .profile b{font-size:11px;display:block}.profile small{font-size:8px;color:#777e91}
-main{margin-left:0;padding:19px 20px 30px;width:100%}
+main{margin-left:196px;padding:19px 20px 30px;width:calc(100% - 196px)}
 .top{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px}
 .greeting{font-size:11px;color:#8a91a3}.sun{font-size:17px;margin-right:7px}
 .actions{display:flex;gap:9px;align-items:center}.search{width:214px;height:38px;border-radius:20px;border:1px solid #e7ddff;background:#fff;
@@ -28,7 +28,7 @@ padding:0 14px;color:#8b91a4;font-size:10px;box-shadow:0 4px 18px rgba(80,54,150
 h1{font-size:28px;letter-spacing:-.045em;margin:1px 0 3px;line-height:1.05}.date{font-size:10px;color:#8a91a3}
 .summary{display:grid;grid-template-columns:repeat(5,1fr);gap:11px;margin-top:14px}
 .card{background:rgba(255,255,255,.94);border:1px solid rgba(229,234,243,.9);border-radius:16px;box-shadow:0 7px 28px rgba(43,58,92,.045)}
-.stat{padding:13px 16px;min-height:126px}.stathead{display:flex;align-items:center;gap:9px;color:#9ca3af;font-size:10px;font-weight:600}.staticon{width:38px;height:38px;border-radius:11px;background:#efe8ff;color:#6633ee;display:grid;place-items:center;font-size:17px}.statvalue{font-size:19px;font-weight:800;margin:10px 0 8px;letter-spacing:-.035em}.delta{font-size:9px;color:#9ca3af}.up{color:#10ae69;font-weight:700}.down{color:#f0444f;font-weight:700}
+.stat{padding:13px 16px;min-height:126px}.stathead{display:flex;align-items:center;gap:9px;color:#9ca3af;font-size:10px;font-weight:600}.staticon{width:38px;height:38px;border-radius:11px;background:#efe8ff;color:#6633ee;display:grid;place-items:center;font-size:17px}.statvalue{font-size:19px;font-weight:600;margin:10px 0 8px;letter-spacing:-.035em}.delta{font-size:9px;color:#9ca3af}.up{color:#10ae69;font-weight:700}.down{color:#f0444f;font-weight:700}
 .accounts{padding:15px 18px;margin-top:12px}.sectionhead{display:flex;align-items:center;justify-content:space-between}.sectitle{display:flex;gap:9px;align-items:center;font-weight:800;font-size:13px}.sectionicon{width:29px;height:29px;border-radius:9px;background:#e6f8ee;color:#11a967;display:grid;place-items:center}.pill{background:#f2f3f8;border-radius:10px;padding:4px 8px;color:#72798c;font-size:9px;margin-left:8px}.filters{display:flex;gap:7px;align-items:center}.filter{border:1px solid #e9edf4;background:#fff;border-radius:15px;padding:6px 11px;font-size:9px;color:#666e83}.filter.active{color:#6b36ef;background:#f2eaff;border-color:#e7dcff;font-weight:700}.manage{border:1px solid #e6e0ff;background:#fff;color:#5f32e9;border-radius:15px;padding:7px 11px;font-size:9px}
 .accountcols{display:grid;grid-template-columns:1fr 1fr 1.55fr 1fr 1fr;gap:17px;margin-top:13px}.subhead{font-size:10px;font-weight:750;margin:0 0 7px;display:flex;align-items:center;gap:7px}.subicon{color:#17aa6b}
 .accountlist{display:grid;gap:7px}.account{min-height:52px;border:1px solid #edf0f5;border-radius:12px;padding:8px 10px;display:flex;align-items:center;gap:9px;background:#fff}
