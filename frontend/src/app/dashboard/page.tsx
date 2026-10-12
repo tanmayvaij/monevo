@@ -580,9 +580,7 @@ export default function DashboardPage() {
                   <XAxis dataKey="date" stroke="#8d9590" tick={{ fill: '#8d9590' }} fontSize={10} tickLine={false} axisLine={false} tickFormatter={(val) => { try { return format(new Date(val), 'MMM d'); } catch(e) { return ''; } }} />
                   <YAxis stroke="#8d9590" tick={{ fill: '#8d9590' }} fontSize={10} tickLine={false} axisLine={false} tickFormatter={(value) => formatCurrency(value)} width={60} />
                   <Tooltip content={<CustomTooltip showBreakdown={false} />} cursor={{ stroke: '#2a3035', strokeWidth: 1 }} />
-                  {summary.accounts?.filter((a: any) => ['savings', 'cash'].includes(a.type)).map((acc: any) => (
-                    <Area key={acc.id} type="monotone" stackId="1" dataKey={acc.name} stroke="#7040f5" strokeWidth={3} fillOpacity={1} fill="url(#colorB)" />
-                  ))}
+                  <Area type="monotone" dataKey="balance" stroke="#7040f5" strokeWidth={3} fillOpacity={1} fill="url(#colorB)" />
                 </AreaChart>
               </ResponsiveContainer>
             )}
@@ -777,7 +775,19 @@ export default function DashboardPage() {
                       <div className={`w-8 h-8 rounded-full flex items-center justify-center text-[15px] ${bg}`}>
                         {icon}
                       </div>
-                      <span className="font-medium text-[#f4f6f2] min-w-[120px]">{tx.description}</span>
+                      <div className="flex flex-col">
+                        <span className="font-medium text-[#f4f6f2] min-w-[120px]">{tx.description}</span>
+                        {['transfer', 'investment', 'loan_given', 'reimbursable_expense', 'income', 'initial_loan_given', 'initial_receivable'].includes(tx.type) && tx.to_account_id && (() => {
+                          const toAcc = summary?.accounts?.find((a: any) => a.id === tx.to_account_id);
+                          if (toAcc) return <span className="text-[11px] text-[#8d9590]">↳ to {toAcc.name}</span>;
+                          return null;
+                        })()}
+                        {['loan_repaid', 'investment_withdrawn', 'reimbursement_received'].includes(tx.type) && tx.to_account_id && (() => {
+                          const fromAcc = summary?.accounts?.find((a: any) => a.id === tx.to_account_id);
+                          if (fromAcc) return <span className="text-[11px] text-[#8d9590]">↳ from {fromAcc.name}</span>;
+                          return null;
+                        })()}
+                      </div>
                     </div>
                   </td>
                   <td className="text-[#8d9590] whitespace-nowrap">{tx.category}</td>
