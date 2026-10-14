@@ -361,9 +361,9 @@ export function AddTransactionDialog({ onAdd, children, inline, defaultAccountId
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger nativeButton={true} render={
-        children ? (typeof children === 'function' ? undefined : (children as React.ReactElement)) : <Button className="gap-2" />
+        children ? (children as React.ReactElement) : <Button className="gap-2" />
       }>
-        {children || <><PlusCircle className="w-4 h-4" /> Add Transaction</>}
+        {!children && <><PlusCircle className="w-4 h-4" /> Add Transaction</>}
       </DialogTrigger>
       <DialogContent className="sm:max-w-[425px]">
         <DialogHeader>

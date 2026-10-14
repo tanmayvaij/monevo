@@ -5,6 +5,8 @@ import { useRouter, usePathname } from "next/navigation";
 import Link from "next/link";
 import { Home, Wallet, Plus, BarChart2, User } from "lucide-react";
 import api from "@/lib/api";
+import { AddTransactionDialog } from "@/components/AddTransactionDialog";
+import { mutate } from "swr";
 import "../preview.css";
 
 export default function DashboardLayout({ children }: { children: React.ReactNode }) {
@@ -57,43 +59,85 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
         </div>
       </aside>
 
-      <main className="pb-[100px] md:pb-0">
+      <main className="pb-[140px] md:pb-0">
         {children}
       </main>
 
-      {/* Mobile Bottom Navigation */}
-      <nav className="md:hidden fixed bottom-0 left-0 right-0 h-[90px] bg-[#0c0f10] border-t border-[#1f2622] flex items-center justify-around px-1 pb-6 pt-3 z-50 rounded-t-[24px]">
-        
-        <Link href="/dashboard" className={`relative flex flex-col items-center gap-1.5 transition-all ${pathname === '/dashboard' ? 'text-[#a8ff2b]' : 'text-[#777e91]'}`}>
-          <Home className="w-[24px] h-[24px]" strokeWidth={pathname === '/dashboard' ? 2 : 1.5} />
-          <span className="text-[10px] font-medium tracking-wide">Home</span>
-          {pathname === '/dashboard' && (
-            <div className="absolute -bottom-[14px] w-[20px] h-[3px] bg-[#a8ff2b] rounded-full shadow-[0_0_8px_rgba(168,255,43,0.8)]" />
-          )}
-        </Link>
+      {/* Mobile Bottom Navigation - Stuck to Screen Edges */}
+      <nav className="md:hidden fixed bottom-0 left-0 right-0 z-50 bg-[#121618]/95 backdrop-blur-xl border-t border-[#232b28] rounded-t-[24px] shadow-[0_-8px_32px_rgba(0,0,0,0.5)] pt-2.5 pb-5 px-3">
+        <div className="grid grid-cols-5 items-center max-w-md mx-auto">
+          
+          {/* 1. Home */}
+          <Link 
+            href="/dashboard" 
+            className={`flex flex-col items-center justify-center gap-1 py-1 transition-all ${
+              pathname === '/dashboard' ? 'text-white' : 'text-[#727a85] hover:text-[#9ea7b3]'
+            }`}
+          >
+            <Home className="w-[23px] h-[23px]" strokeWidth={pathname === '/dashboard' ? 2.2 : 1.6} />
+            <span className={`text-[11px] tracking-tight ${pathname === '/dashboard' ? 'font-semibold text-white' : 'font-normal'}`}>
+              Home
+            </span>
+          </Link>
 
-        <Link href="/dashboard/accounts" className={`relative flex flex-col items-center gap-1.5 transition-all ${pathname === '/dashboard/accounts' ? 'text-[#a8ff2b]' : 'text-[#777e91]'}`}>
-          <Wallet className="w-[24px] h-[24px]" strokeWidth={pathname === '/dashboard/accounts' ? 2 : 1.5} />
-          <span className="text-[10px] font-medium tracking-wide">Accounts</span>
-        </Link>
+          {/* 2. Accounts */}
+          <Link 
+            href="/dashboard/accounts" 
+            className={`flex flex-col items-center justify-center gap-1 py-1 transition-all ${
+              pathname === '/dashboard/accounts' ? 'text-white' : 'text-[#727a85] hover:text-[#9ea7b3]'
+            }`}
+          >
+            <Wallet className="w-[23px] h-[23px]" strokeWidth={pathname === '/dashboard/accounts' ? 2.2 : 1.6} />
+            <span className={`text-[11px] tracking-tight ${pathname === '/dashboard/accounts' ? 'font-semibold text-white' : 'font-normal'}`}>
+              Accounts
+            </span>
+          </Link>
 
-        {/* Center FAB */}
-        <div className="relative -top-8 cursor-pointer">
-          <div className="relative w-[58px] h-[58px] bg-[#a8ff2b] rounded-full flex items-center justify-center shadow-[0_4px_20px_rgba(168,255,43,0.4)] hover:scale-105 transition-transform active:scale-95">
-            <Plus className="w-8 h-8 text-[#0a0a0a]" strokeWidth={2.5} />
+          {/* 3. Center Action Button - Vibrant Glowing Circle */}
+          <div className="flex items-center justify-center">
+            <AddTransactionDialog onAdd={() => {
+              mutate('/finance/summary');
+              mutate('/accounts');
+              mutate('/transactions');
+            }}>
+              <button
+                type="button"
+                className="nav-fab-btn w-[52px] h-[52px] rounded-full flex items-center justify-center shadow-[0_4px_22px_rgba(168,255,43,0.45)] hover:scale-105 active:scale-95 transition-transform outline-none cursor-pointer"
+                aria-label="Add Transaction"
+                style={{ backgroundColor: '#a8ff2b', color: '#0a0e0b' }}
+              >
+                <Plus className="w-[26px] h-[26px] text-[#0a0e0b]" strokeWidth={2.8} />
+              </button>
+            </AddTransactionDialog>
           </div>
+
+          {/* 4. Insights */}
+          <Link 
+            href="/dashboard/investments" 
+            className={`flex flex-col items-center justify-center gap-1 py-1 transition-all ${
+              pathname === '/dashboard/investments' ? 'text-white' : 'text-[#727a85] hover:text-[#9ea7b3]'
+            }`}
+          >
+            <BarChart2 className="w-[23px] h-[23px]" strokeWidth={pathname === '/dashboard/investments' ? 2.2 : 1.6} />
+            <span className={`text-[11px] tracking-tight ${pathname === '/dashboard/investments' ? 'font-semibold text-white' : 'font-normal'}`}>
+              Insights
+            </span>
+          </Link>
+
+          {/* 5. Profile */}
+          <Link 
+            href="/dashboard/profile" 
+            className={`flex flex-col items-center justify-center gap-1 py-1 transition-all ${
+              pathname === '/dashboard/profile' ? 'text-white' : 'text-[#727a85] hover:text-[#9ea7b3]'
+            }`}
+          >
+            <User className="w-[23px] h-[23px]" strokeWidth={pathname === '/dashboard/profile' ? 2.2 : 1.6} />
+            <span className={`text-[11px] tracking-tight ${pathname === '/dashboard/profile' ? 'font-semibold text-white' : 'font-normal'}`}>
+              Profile
+            </span>
+          </Link>
+
         </div>
-
-        <Link href="/dashboard/investments" className={`relative flex flex-col items-center gap-1.5 transition-all ${pathname === '/dashboard/investments' ? 'text-[#a8ff2b]' : 'text-[#777e91]'}`}>
-          <BarChart2 className="w-[24px] h-[24px]" strokeWidth={pathname === '/dashboard/investments' ? 2 : 1.5} />
-          <span className="text-[10px] font-medium tracking-wide">Insights</span>
-        </Link>
-
-        <Link href="/dashboard/profile" className={`relative flex flex-col items-center gap-1.5 transition-all ${pathname === '/dashboard/profile' ? 'text-[#a8ff2b]' : 'text-[#777e91]'}`}>
-          <User className="w-[24px] h-[24px]" strokeWidth={pathname === '/dashboard/profile' ? 2 : 1.5} />
-          <span className="text-[10px] font-medium tracking-wide">Profile</span>
-        </Link>
-
       </nav>
     </div>
   );

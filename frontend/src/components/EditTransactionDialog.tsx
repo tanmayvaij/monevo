@@ -12,9 +12,10 @@ import { Edit2 } from "lucide-react";
 interface EditTransactionDialogProps {
   transaction: any;
   onUpdate: () => void;
+  children?: React.ReactNode;
 }
 
-export function EditTransactionDialog({ transaction, onUpdate }: EditTransactionDialogProps) {
+export function EditTransactionDialog({ transaction, onUpdate, children }: EditTransactionDialogProps) {
   const getLocalDatetime = (dateStr?: string) => {
     try {
       if (dateStr && typeof dateStr === 'string') {
@@ -152,9 +153,15 @@ export function EditTransactionDialog({ transaction, onUpdate }: EditTransaction
 
   return (
     <Dialog open={open} onOpenChange={setOpen}>
-      <Button variant="ghost" size="icon" onClick={() => setOpen(true)} className="h-8 w-8 text-muted-foreground hover:text-foreground">
-        <Edit2 className="h-4 w-4" />
-      </Button>
+      {children ? (
+        <div onClick={() => setOpen(true)} className="contents cursor-pointer">
+          {children}
+        </div>
+      ) : (
+        <Button variant="ghost" size="icon" onClick={() => setOpen(true)} className="h-8 w-8 text-muted-foreground hover:text-foreground">
+          <Edit2 className="h-4 w-4" />
+        </Button>
+      )}
       <DialogContent className="sm:max-w-[425px]">
         <DialogHeader>
           <DialogTitle>Edit Transaction</DialogTitle>

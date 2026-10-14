@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo } from "react";
+import React, { useState, useEffect, useMemo } from "react";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -276,9 +276,18 @@ export function AccountDialog({
     }
   };
 
+  const isNativeButton = useMemo(() => {
+    if (!children) return true;
+    if (React.isValidElement(children)) {
+      if (children.type === 'button') return true;
+      if (typeof children.type === 'function' && ((children.type as any).displayName === 'Button' || (children.type as any).name === 'Button')) return true;
+    }
+    return false;
+  }, [children]);
+
   return (
     <Dialog open={open} onOpenChange={setOpen}>
-      <DialogTrigger nativeButton={!children} render={
+      <DialogTrigger nativeButton={isNativeButton} render={
         children || (
           <Button 
             className={mode === 'add' ? "gap-2" : "h-8 w-8 text-muted-foreground hover:bg-muted hover:text-foreground"}
