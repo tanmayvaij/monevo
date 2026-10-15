@@ -39,11 +39,7 @@ h1{font-size:28px;letter-spacing:-.045em;margin:1px 0 3px;line-height:1.05}.date
 .donutwrap{display:flex;align-items:center;gap:17px;margin-top:12px}.donut{width:130px;height:130px;border-radius:50%;background:conic-gradient(#f0444f 0 39.8%,#f4ae20 39.8% 57.2%,#3e83ef 57.2% 69%,#c7ccd6 69%);position:relative;flex:none}.donut:after{content:"";position:absolute;inset:31px;background:#fff;border-radius:50%}.donutcenter{position:absolute;z-index:1;inset:0;display:grid;place-items:center;text-align:center;font-weight:850;font-size:16px}.donutcenter small{display:block;font-size:8px;color:#7c8395;font-weight:500}.legendlist{display:grid;gap:9px;flex:1}.leg{display:grid;grid-template-columns:8px 1fr auto;gap:6px;font-size:9px;align-items:center}.ldot{width:8px;height:8px;border-radius:3px}.leg b{font-size:9px}.leg small{font-size:8px;color:#7f8698;font-weight:400}
 .transactions{padding:18px;margin-top:13px}.txhead{display:flex;justify-content:space-between;align-items:center}.view{font-size:11px;color:#6534ed;cursor:pointer}.table{width:100%;border-collapse:collapse;margin-top:12px;font-size:11.5px;color:#cbd5e1}.table th{text-align:left;color:#8a91a3;font-size:10px;font-weight:600;padding:8px 12px;border-bottom:1px solid #1c2126}.table th:nth-last-child(-n+3){text-align:right}.table td{padding:10px 12px;border-bottom:1px solid #1c2126}.table td:nth-last-child(-n+3){text-align:right}.desc{font-weight:500;color:#f8fafc}.cat{color:#94a3b8}.amountred{color:#f0444f}.amountgreen{color:#10ae68}
 @media(max-width:1150px){.summary{grid-template-columns:repeat(3,1fr)}.charts{grid-template-columns:1fr}.accountcols{grid-template-columns:1fr 1fr}.charts .expensepanel{grid-column:auto}}
-<<<<<<< HEAD
-@media(max-width:780px){.sidebar{display:none}.brand span,.navlabel,.nav:not(.active) span,.profile div:last-child{display:none}.nav{justify-content:center}.profile{left:15px}.profile .avatar{display:grid}main{margin-left:0;width:100%;padding:14px 14px 140px}.top{display:block}.actions{margin-top:10px;flex-wrap:wrap}.summary,.accountcols,.charts{grid-template-columns:1fr}.charts .expensepanel{grid-column:auto}}
-=======
 @media(max-width:767px){.sidebar{display:none}.brand span,.navlabel,.nav:not(.active) span,.profile div:last-child{display:none}.nav{justify-content:center}.profile{left:15px}.profile .avatar{display:grid}main{margin-left:0;width:100%;padding:14px}.top{display:block}.actions{margin-top:10px;flex-wrap:wrap}.summary,.accountcols,.charts{grid-template-columns:1fr}.charts .expensepanel{grid-column:auto}}
->>>>>>> f0cd930 (feat: update global styles to use 'Outfit' font and adjust layout)
 
 .insights{margin-top:13px;padding:19px 17px 25px;background:#fff}
 .insights-title{display:flex;align-items:center;gap:7px;font-size:12px;font-weight:650;color:#20263a;margin-bottom:28px}
@@ -585,15 +581,15 @@ body{
 }
 
 /* Top navigation / controls */
-button:not([class*="bg-"]),
-select:not([class*="bg-"]),
-input:not([class*="bg-"]){
-  background:var(--surface-2);
-  color:var(--text);
-  border-color:var(--border);
+button,
+select,
+input{
+  background:var(--surface-2) !important;
+  color:var(--text) !important;
+  border-color:var(--border) !important;
 }
-button:not([class*="border-"]):hover{
-  border-color:#59625d;
+button:hover{
+  border-color:#59625d !important;
 }
 .primary,
 .add-transaction,
@@ -902,12 +898,7 @@ tr:hover td{
     max-width: 100vw !important;
   }
   main {
-<<<<<<< HEAD
-    padding: 15px 12px 140px !important;
-    padding-bottom: calc(120px + env(safe-area-inset-bottom, 20px)) !important;
-=======
     padding: 15px 12px 84px !important;
->>>>>>> f0cd930 (feat: update global styles to use 'Outfit' font and adjust layout)
     width: 100% !important;
     overflow-x: hidden !important;
   }
@@ -1019,25 +1010,6 @@ tr:hover td{
   }
 }
 
-<<<<<<< HEAD
-/* Floating Bottom Nav FAB */
-.nav-fab-btn {
-  background: #a8ff2b !important;
-  background-color: #a8ff2b !important;
-  color: #0a0e0b !important;
-  border: none !important;
-  box-shadow: 0 4px 22px rgba(168, 255, 43, 0.45) !important;
-}
-.nav-fab-btn:hover {
-  background: #b8ff4a !important;
-  background-color: #b8ff4a !important;
-}
-.nav-fab-btn svg {
-  color: #0a0e0b !important;
-  stroke: #0a0e0b !important;
-}
-
-=======
 /* Thin font weight refinements for Outfit typography */
 h1, h2, h3, h4, .sectitle, .paneltitle, .brand, .statvalue, .big, .donutcenter {
   font-weight: 500 !important;
@@ -1045,4 +1017,3 @@ h1, h2, h3, h4, .sectitle, .paneltitle, .brand, .statvalue, .big, .donutcenter {
 b, strong {
   font-weight: 500 !important;
 }
->>>>>>> 9006b54 (feat: refine typography with Outfit font weights and update global styles)

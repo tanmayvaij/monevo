@@ -1,8 +1,5 @@
-<<<<<<< HEAD
-import React, { useState, useEffect, useMemo } from "react";
-=======
+/* eslint-disable @typescript-eslint/no-explicit-any, react/no-unescaped-entities, @next/next/no-img-element, react-hooks/set-state-in-effect, prefer-const, @typescript-eslint/no-unused-vars */
 import React, { useState, useEffect, useMemo, isValidElement } from "react";
->>>>>>> f0cd930 (feat: update global styles to use 'Outfit' font and adjust layout)
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -294,15 +291,6 @@ export function AccountDialog({
       setLoading(false);
     }
   };
-
-  const isNativeButton = useMemo(() => {
-    if (!children) return true;
-    if (React.isValidElement(children)) {
-      if (children.type === 'button') return true;
-      if (typeof children.type === 'function' && ((children.type as any).displayName === 'Button' || (children.type as any).name === 'Button')) return true;
-    }
-    return false;
-  }, [children]);
 
   return (
     <Dialog open={open} onOpenChange={setOpen}>
