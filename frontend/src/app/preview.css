@@ -5,7 +5,7 @@
   --red:#f0444f;--blue:#3985f5;--orange:#f2a51a;
 }
 body{margin:0;background:linear-gradient(135deg,#f7f9fe 0%,#f1f5fb 100%);color:var(--text);
-font-family:var(--font-sans), 'Outfit', sans-serif; -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; text-rendering: optimizeLegibility;}
+font-family:var(--font-sans), 'Outfit', sans-serif; font-weight: 300; -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; text-rendering: optimizeLegibility;}
 button{font:inherit}.app{display:flex;min-height:100vh}
 .sidebar{display:flex;flex-direction:column;width:196px;position:fixed;left:0;top:0;bottom:0;background:rgba(250,251,255,.9);
 border-right:1px solid #e8edf5;padding:18px 15px;z-index:2}
@@ -551,6 +551,7 @@ html,body{
 }
 body{
   font-family:var(--font-sans), 'Outfit', sans-serif !important;
+  font-weight: 300 !important;
 }
 
 /* Main surfaces */
@@ -1018,6 +1019,7 @@ tr:hover td{
   }
 }
 
+<<<<<<< HEAD
 /* Floating Bottom Nav FAB */
 .nav-fab-btn {
   background: #a8ff2b !important;
@@ -1035,3 +1037,12 @@ tr:hover td{
   stroke: #0a0e0b !important;
 }
 
+=======
+/* Thin font weight refinements for Outfit typography */
+h1, h2, h3, h4, .sectitle, .paneltitle, .brand, .statvalue, .big, .donutcenter {
+  font-weight: 500 !important;
+}
+b, strong {
+  font-weight: 500 !important;
+}
+>>>>>>> 9006b54 (feat: refine typography with Outfit font weights and update global styles)

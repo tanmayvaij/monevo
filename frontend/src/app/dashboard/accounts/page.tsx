@@ -464,7 +464,7 @@ export default function AccountsPage() {
                 {logo ? <img src={logo} alt="" className="w-full h-full object-contain" /> : <Landmark className="w-5 h-5" />}
               </div>
               <div className="min-w-0 flex-1">
-                <h4 className="font-semibold text-sm text-[#f1f4f1] group-hover:text-white leading-snug break-words">{acc.name}</h4>
+                <h4 className="font-normal text-sm text-[#f1f4f1] group-hover:text-white leading-snug break-words">{acc.name}</h4>
                 <p className="text-[11px] text-[#8d9590] capitalize mt-0.5">{acc.type} Account</p>
               </div>
             </div>
@@ -508,7 +508,7 @@ export default function AccountsPage() {
                 {logo ? <img src={logo} alt="" className="w-full h-full object-contain" /> : <CreditCard className="w-5 h-5" />}
               </div>
               <div className="min-w-0 flex-1">
-                <h4 className="font-semibold text-sm text-[#f1f4f1] group-hover:text-white leading-snug break-words">{acc.name}</h4>
+                <h4 className="font-normal text-sm text-[#f1f4f1] group-hover:text-white leading-snug break-words">{acc.name}</h4>
                 <p className="text-[11px] text-[#8d9590] mt-0.5">Credit & Pay Later</p>
               </div>
             </div>
@@ -572,7 +572,7 @@ export default function AccountsPage() {
                 {logo ? <img src={logo} alt="" className="w-full h-full object-contain" /> : <TrendingUp className="w-5 h-5" />}
               </div>
               <div className="min-w-0 flex-1">
-                <h4 className="font-semibold text-sm text-[#f1f4f1] group-hover:text-white leading-snug break-words" title={acc.name}>{acc.name}</h4>
+                <h4 className="font-normal text-sm text-[#f1f4f1] group-hover:text-white leading-snug break-words" title={acc.name}>{acc.name}</h4>
                 <p className="text-[11px] text-[#8d9590] mt-0.5">{acc.asset_subclass || acc.asset_class || 'Investment'}</p>
               </div>
             </div>
@@ -634,7 +634,7 @@ export default function AccountsPage() {
                 {acc.name.charAt(0).toUpperCase()}
               </div>
               <div className="min-w-0 flex-1">
-                <h4 className="font-semibold text-sm text-[#f1f4f1] group-hover:text-white leading-snug break-words">{acc.name}</h4>
+                <h4 className="font-normal text-sm text-[#f1f4f1] group-hover:text-white leading-snug break-words">{acc.name}</h4>
                 <p className="text-[11px] text-[#8d9590] mt-0.5">Friend & Split</p>
               </div>
             </div>
@@ -693,7 +693,7 @@ export default function AccountsPage() {
                 <Building2 className="w-5 h-5" />
               </div>
               <div className="min-w-0 flex-1">
-                <h4 className="font-semibold text-sm text-[#f1f4f1] group-hover:text-white leading-snug break-words">{acc.name}</h4>
+                <h4 className="font-normal text-sm text-[#f1f4f1] group-hover:text-white leading-snug break-words">{acc.name}</h4>
                 <p className="text-[11px] text-[#8d9590] mt-0.5">Employer / Client</p>
               </div>
             </div>
