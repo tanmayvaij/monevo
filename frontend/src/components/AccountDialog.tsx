@@ -1,4 +1,8 @@
+<<<<<<< HEAD
 import React, { useState, useEffect, useMemo } from "react";
+=======
+import React, { useState, useEffect, useMemo, isValidElement } from "react";
+>>>>>>> f0cd930 (feat: update global styles to use 'Outfit' font and adjust layout)
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -28,15 +32,30 @@ export function AccountDialog({
   accounts, 
   recurring = [], 
   onSuccess,
-  children
+  children,
+  nativeButton,
+  defaultType
 }: { 
   mode: 'add' | 'edit', 
   account?: any, 
   accounts: any[], 
   recurring?: any[], 
   onSuccess: () => void,
-  children?: any
+  children?: any,
+  nativeButton?: boolean,
+  defaultType?: string
 }) {
+  const isNativeButton = useMemo(() => {
+    if (nativeButton !== undefined) return nativeButton;
+    if (!children) return true;
+    if (isValidElement(children)) {
+      if (children.type === 'button' || children.type === Button) return true;
+      const typeAny = children.type as any;
+      if (typeAny?.name === 'Button' || typeAny?.displayName === 'Button') return true;
+    }
+    return false;
+  }, [children, nativeButton]);
+
   const existingSip = useMemo(() => {
     if (mode === 'edit' && account) {
       return recurring.find((r: any) => r.to_account_id === account.id && r.is_active && r.type === 'investment');
@@ -135,9 +154,9 @@ export function AccountDialog({
       } else {
         // Reset for add mode
         setName("");
-        setType("savings");
+        setType(defaultType || "savings");
         setBalance("");
-        setAssetClass("");
+        setAssetClass(defaultType === 'loan' ? "Credit Card" : "");
         setAssetSubclass("");
         setCreditLimit("");
         setSalaryAmount("");
@@ -155,7 +174,7 @@ export function AccountDialog({
         setFdDays("");
       }
     }
-  }, [open, mode, account, existingSip]);
+  }, [open, mode, account, existingSip, defaultType]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();

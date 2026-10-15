@@ -1,11 +1,11 @@
 import type { Metadata } from "next";
-import { Didact_Gothic } from "next/font/google";
+import { Outfit } from "next/font/google";
 import "./globals.css";
 
-const didactGothic = Didact_Gothic({
-  weight: "400",
+const outfit = Outfit({
   subsets: ["latin"],
   variable: "--font-sans",
+  display: "swap",
 });
 
 export const metadata: Metadata = {
@@ -26,9 +26,9 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
   return (
     <html
       lang="en"
-      className={`${didactGothic.variable} h-full antialiased dark`}
+      className={`${outfit.variable} h-full antialiased dark`}
     >
-      <body className={`min-h-full flex flex-col ${didactGothic.className}`}>{children}</body>
+      <body className={`min-h-full flex flex-col font-sans ${outfit.className}`}>{children}</body>
     </html>
   );
 }

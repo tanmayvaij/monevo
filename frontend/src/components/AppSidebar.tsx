@@ -1,6 +1,6 @@
 "use client"
 
-import { Home, Wallet, Settings, Landmark, Sparkles, CheckSquare, Mail, LogOut, User as UserIcon } from "lucide-react"
+import { Home, Wallet, Receipt, Settings, Sparkles, CheckSquare, Mail, LogOut, User as UserIcon } from "lucide-react"
 import {
   Sidebar,
   SidebarContent,
@@ -25,6 +25,8 @@ const itemGroups = [
     label: "Finance",
     items: [
       { title: "Overview", url: "/dashboard", icon: Home },
+      { title: "Accounts", url: "/dashboard/accounts", icon: Wallet },
+      { title: "Transactions", url: "/dashboard/transactions", icon: Receipt },
     ]
   },
   {
@@ -43,7 +45,7 @@ const itemGroups = [
   }
 ]
 
-export function AppSidebar({ user, onLogout }: { user?: any, onLogout?: () => void }) {
+export function AppSidebar({ user, onLogout }: { user?: { name?: string; full_name?: string; email?: string } | null, onLogout?: () => void }) {
   const pathname = usePathname()
 
   return (

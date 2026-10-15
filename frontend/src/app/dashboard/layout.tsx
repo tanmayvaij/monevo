@@ -3,23 +3,34 @@
 import { useEffect, useState } from "react";
 import { useRouter, usePathname } from "next/navigation";
 import Link from "next/link";
-import { Home, Wallet, Plus, BarChart2, User } from "lucide-react";
+import { Home, Wallet, Receipt, Sparkles } from "lucide-react";
 import api from "@/lib/api";
+<<<<<<< HEAD
 import { AddTransactionDialog } from "@/components/AddTransactionDialog";
 import { mutate } from "swr";
+=======
+import Image from "next/image";
+>>>>>>> f0cd930 (feat: update global styles to use 'Outfit' font and adjust layout)
 import "../preview.css";
+
+interface User {
+  name?: string;
+  email?: string;
+  currency?: string;
+  [key: string]: unknown;
+}
 
 export default function DashboardLayout({ children }: { children: React.ReactNode }) {
   const router = useRouter();
   const pathname = usePathname();
-  const [user, setUser] = useState<any>(null);
+  const [user, setUser] = useState<User | null>(null);
 
   useEffect(() => {
     const fetchUser = async () => {
       try {
         const response = await api.get("/users/me");
         setUser(response.data);
-      } catch (error) {
+      } catch {
         localStorage.removeItem("access_token");
         localStorage.removeItem("refresh_token");
         router.push("/");
@@ -39,7 +50,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
   return (
     <div className="app">
       <aside className="sidebar">
-        <div className="brand"><img src="/icon-192x192.png" alt="Monevo" className="w-8 h-8 rounded shadow-sm mr-1 object-contain" /><span>monevo</span></div>
+        <div className="brand"><Image src="/icon-192x192.png" alt="Monevo" width={32} height={32} className="w-8 h-8 rounded shadow-sm mr-1 object-contain" /><span>monevo</span></div>
         <div className="navlabel">Finance</div>
         <Link className={`nav ${pathname === '/dashboard' ? 'active' : ''}`} href="/dashboard"><span className="navicon">⌂</span><span>Overview</span></Link>
         <Link className={`nav ${pathname === '/dashboard/accounts' ? 'active' : ''}`} href="/dashboard/accounts"><span className="navicon">▣</span><span>Accounts</span></Link>
@@ -59,6 +70,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
         </div>
       </aside>
 
+<<<<<<< HEAD
       <main className="pb-[140px] md:pb-0">
         {children}
       </main>
@@ -138,6 +150,47 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
           </Link>
 
         </div>
+=======
+      <main className="pb-[84px] md:pb-0">
+        {children}
+      </main>
+
+      {/* Mobile Bottom Navigation */}
+      <nav className="md:hidden fixed bottom-0 left-0 right-0 h-[64px] bg-[#0c0f10]/95 backdrop-blur-lg border-t border-[#1f262b] flex items-center justify-around px-3 z-50 rounded-t-[16px]">
+        
+        <Link href="/dashboard" className={`relative flex flex-col items-center gap-1 transition-all ${pathname === '/dashboard' ? 'text-[#b7ff45]' : 'text-[#777e91] hover:text-[#f4f6f2]'}`}>
+          <Home className="w-[20px] h-[20px]" strokeWidth={pathname === '/dashboard' ? 2.2 : 1.6} />
+          <span className="text-[10px] font-semibold tracking-wide">Overview</span>
+          {pathname === '/dashboard' && (
+            <div className="absolute -bottom-1.5 w-[16px] h-[2.5px] bg-[#b7ff45] rounded-full shadow-[0_0_8px_rgba(183,255,69,0.8)]" />
+          )}
+        </Link>
+
+        <Link href="/dashboard/accounts" className={`relative flex flex-col items-center gap-1 transition-all ${pathname === '/dashboard/accounts' ? 'text-[#b7ff45]' : 'text-[#777e91] hover:text-[#f4f6f2]'}`}>
+          <Wallet className="w-[20px] h-[20px]" strokeWidth={pathname === '/dashboard/accounts' ? 2.2 : 1.6} />
+          <span className="text-[10px] font-semibold tracking-wide">Accounts</span>
+          {pathname === '/dashboard/accounts' && (
+            <div className="absolute -bottom-1.5 w-[16px] h-[2.5px] bg-[#b7ff45] rounded-full shadow-[0_0_8px_rgba(183,255,69,0.8)]" />
+          )}
+        </Link>
+
+        <Link href="/dashboard/transactions" className={`relative flex flex-col items-center gap-1 transition-all ${pathname === '/dashboard/transactions' ? 'text-[#b7ff45]' : 'text-[#777e91] hover:text-[#f4f6f2]'}`}>
+          <Receipt className="w-[20px] h-[20px]" strokeWidth={pathname === '/dashboard/transactions' ? 2.2 : 1.6} />
+          <span className="text-[10px] font-semibold tracking-wide">Ledger</span>
+          {pathname === '/dashboard/transactions' && (
+            <div className="absolute -bottom-1.5 w-[16px] h-[2.5px] bg-[#b7ff45] rounded-full shadow-[0_0_8px_rgba(183,255,69,0.8)]" />
+          )}
+        </Link>
+
+        <Link href="/dashboard/assistant" className={`relative flex flex-col items-center gap-1 transition-all ${pathname === '/dashboard/assistant' ? 'text-[#b7ff45]' : 'text-[#777e91] hover:text-[#f4f6f2]'}`}>
+          <Sparkles className="w-[20px] h-[20px]" strokeWidth={pathname === '/dashboard/assistant' ? 2.2 : 1.6} />
+          <span className="text-[10px] font-semibold tracking-wide">Advisor</span>
+          {pathname === '/dashboard/assistant' && (
+            <div className="absolute -bottom-1.5 w-[16px] h-[2.5px] bg-[#b7ff45] rounded-full shadow-[0_0_8px_rgba(183,255,69,0.8)]" />
+          )}
+        </Link>
+
+>>>>>>> f0cd930 (feat: update global styles to use 'Outfit' font and adjust layout)
       </nav>
     </div>
   );
