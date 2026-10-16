@@ -94,14 +94,16 @@ function CustomChartTooltip({
   active, 
   payload, 
   label, 
-  showBreakdown = true,
-  currency = "USD"
+  mode = "liquid",
+  currency = "USD",
+  accounts
 }: { 
   active?: boolean; 
   payload?: Array<{ payload: Record<string, unknown> }>; 
   label?: string; 
-  showBreakdown?: boolean;
+  mode?: "liquid" | "networth";
   currency?: string;
+  accounts?: Array<{ name: string }>;
 }) {
   if (active && payload && payload.length) {
     const data = payload[0].payload;
@@ -109,58 +111,93 @@ function CustomChartTooltip({
       return new Intl.NumberFormat("en-US", { style: "currency", currency }).format(val);
     };
 
-    return (
-      <div className="bg-[#14181c] border border-[#273037] rounded-xl p-3 text-white shadow-xl min-w-[180px]">
-        <div className="mb-2 text-[11px] text-[#8d9590] font-semibold">
-          {(() => {
-            try {
-              return label ? format(new Date(label), 'MMM d, yyyy') : '';
-            } catch {
-              return label || '';
-            }
-          })()}
-        </div>
-        <div className="grid grid-cols-2 gap-x-4 gap-y-1 text-xs">
-          {Object.entries(data)
-            .filter(([k]) => k !== 'date' && k !== 'id')
-            .filter(([k]) => {
-              const lowerK = k.toLowerCase();
-              const isNetWorth = lowerK.includes('net') && lowerK.includes('worth');
-              const isTotalBalance = lowerK === 'balance' || lowerK === 'liquid_balance' || lowerK === 'liquid';
-              const isInvested = lowerK.includes('invest');
-              const isOwedToMe = lowerK.includes('to_me') || lowerK.includes('tome') || lowerK === 'owed';
-              const isYouOwe = lowerK.includes('i_owe') || lowerK.includes('you_owe') || lowerK.includes('by_me');
-              const isAggregate = isNetWorth || isTotalBalance || isInvested || isOwedToMe || isYouOwe;
+    const formattedDate = (() => {
+      try {
+        return label ? format(new Date(label), 'MMM d, yyyy') : '';
+      } catch {
+        return label || '';
+      }
+    })();
 
-              if (!showBreakdown) {
-                return isTotalBalance;
-              } else {
-                return isAggregate;
-              }
-            })
-            .map(([k, v]) => {
-              const lowerK = k.toLowerCase();
-              let labelText = k;
-              let labelColor = '#a0a7b5';
+    if (mode === "liquid") {
+      const totalLiquid = Number(data.balance ?? data.liquid_balance ?? 0);
+      const accountsList: Array<[string, unknown]> = accounts && accounts.length > 0
+        ? accounts.map(a => [a.name, data[a.name] ?? 0])
+        : Object.entries(data).filter(([k]) => {
+            const lowerK = k.toLowerCase();
+            return (
+              k !== 'date' &&
+              k !== 'id' &&
+              lowerK !== 'balance' &&
+              lowerK !== 'liquid_balance' &&
+              lowerK !== 'liquid' &&
+              !lowerK.includes('net') &&
+              !lowerK.includes('worth') &&
+              !lowerK.includes('invest') &&
+              !lowerK.includes('owed') &&
+              !lowerK.includes('by_me') &&
+              !lowerK.includes('to_me')
+            );
+          });
 
-              if (lowerK.includes('net') && lowerK.includes('worth')) { labelText = 'Net Worth'; labelColor = '#3985f5'; }
-              else if (lowerK === 'balance' || lowerK === 'liquid_balance' || lowerK === 'liquid') { labelText = 'Liquid Cash'; labelColor = '#12b76a'; }
-              else if (lowerK.includes('invest')) { labelText = 'Invested'; labelColor = '#70a7ff'; }
-              else if (lowerK.includes('to_me') || lowerK === 'owed') { labelText = 'Owed to you'; labelColor = '#d99516'; }
-              else if (lowerK.includes('i_owe') || lowerK.includes('you_owe')) { labelText = 'Debt'; labelColor = '#f0444f'; }
-              else {
-                labelText = k.replace(/_/g, ' ').replace(/\b\w/g, l => l.toUpperCase());
-              }
+      return (
+        <div className="bg-[#14181c] border border-[#273037] rounded-xl p-3 text-white shadow-xl min-w-[200px]">
+          <div className="mb-2 text-[11px] text-[#8d9590] font-semibold">
+            {formattedDate}
+          </div>
+          
+          <div className="flex items-center justify-between gap-4 text-xs">
+            <span className="text-[#8d9590] font-medium">Liquid Cash</span>
+            <span className="font-bold text-[#12b76a]">
+              {formatCur(totalLiquid)}
+            </span>
+          </div>
 
-              return (
-                <React.Fragment key={k}>
-                  <span className="text-[#8d9590]">{labelText}</span>
-                  <span className="font-semibold text-right" style={{ color: labelColor }}>
-                    {formatCur(Number(v) || 0)}
+          {accountsList.length > 0 && (
+            <div className="mt-2 pt-2 border-t border-[#232b31] space-y-1.5">
+              <span className="text-[10px] text-[#717874] uppercase font-semibold tracking-wider block">
+                Savings Accounts
+              </span>
+              {accountsList.map(([accName, accVal]) => (
+                <div key={accName} className="flex items-center justify-between gap-4 text-xs">
+                  <span className="text-[#8d9590] truncate max-w-[130px]">{accName}</span>
+                  <span className="font-medium text-[#f4f6f2] text-right">
+                    {formatCur(Number(accVal) || 0)}
                   </span>
-                </React.Fragment>
-              );
-            })}
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      );
+    }
+
+    // Net Worth Mode
+    const totalNetWorth = Number(data.networth ?? 0);
+    const aggregates = [
+      { key: 'networth', label: 'Net Worth', val: totalNetWorth, color: '#3985f5', isHero: true },
+      { key: 'balance', label: 'Liquid Cash', val: Number(data.balance ?? 0), color: '#12b76a' },
+      { key: 'invested', label: 'Invested', val: Number(data.invested ?? 0), color: '#70a7ff' },
+      { key: 'owed_to_me', label: 'Owed to you', val: Number(data.owed_to_me ?? 0), color: '#d99516' },
+      { key: 'owed_by_me', label: 'Debt', val: Number(data.owed_by_me ?? 0), color: '#f0444f' },
+    ].filter(item => item.isHero || item.val !== 0);
+
+    return (
+      <div className="bg-[#14181c] border border-[#273037] rounded-xl p-3 text-white shadow-xl min-w-[190px]">
+        <div className="mb-2 text-[11px] text-[#8d9590] font-semibold">
+          {formattedDate}
+        </div>
+        <div className="space-y-1.5 text-xs">
+          {aggregates.map((item) => (
+            <div key={item.key} className="flex items-center justify-between gap-4">
+              <span className={item.isHero ? "font-semibold text-white" : "text-[#8d9590]"}>
+                {item.label}
+              </span>
+              <span className="font-semibold text-right" style={{ color: item.color }}>
+                {formatCur(item.val)}
+              </span>
+            </div>
+          ))}
         </div>
       </div>
     );
@@ -225,9 +262,17 @@ export default function DashboardPage() {
   // Compute Liquid Balance chart data
   const liquidBalanceChartData = useMemo(() => {
     if (!summary?.balance_history) return [];
-    if (!summary?.accounts || !transactions.length) return summary.balance_history;
+    const savingsAccounts = (summary.accounts || []).filter(a => ['savings', 'cash'].includes(a.type));
+    if (!transactions.length) {
+      return summary.balance_history.map(day => {
+        const dp: Record<string, unknown> = { date: day.date, balance: day.balance };
+        savingsAccounts.forEach(acc => {
+          dp[acc.name] = acc.balance;
+        });
+        return dp;
+      });
+    }
 
-    const savingsAccounts = summary.accounts.filter(a => ['savings', 'cash'].includes(a.type));
     const sortedTxs = [...transactions].sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime());
     const balances: Record<number, number> = {};
 
@@ -685,7 +730,13 @@ export default function DashboardPage() {
                       width={48} 
                     />
                     <Tooltip 
-                      content={<CustomChartTooltip showBreakdown={false} currency={user?.currency} />} 
+                      content={
+                        <CustomChartTooltip 
+                          mode="liquid" 
+                          currency={user?.currency} 
+                          accounts={summary?.accounts?.filter(a => ['savings', 'cash'].includes(a.type))} 
+                        />
+                      } 
                       cursor={{ stroke: '#2e3842', strokeWidth: 1 }} 
                     />
                     <Area 
@@ -734,7 +785,7 @@ export default function DashboardPage() {
                       width={48} 
                     />
                     <Tooltip 
-                      content={<CustomChartTooltip showBreakdown={true} currency={user?.currency} />} 
+                      content={<CustomChartTooltip mode="networth" currency={user?.currency} />} 
                       cursor={{ stroke: '#2e3842', strokeWidth: 1 }} 
                     />
                     <Area 
