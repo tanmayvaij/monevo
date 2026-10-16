@@ -133,7 +133,7 @@ function CustomChartTooltip({
               const isAggregate = isNetWorth || isTotalBalance || isInvested || isOwedToMe || isYouOwe;
 
               if (!showBreakdown) {
-                return !isNetWorth && !isInvested && !isOwedToMe && !isYouOwe;
+                return isTotalBalance;
               } else {
                 return isAggregate;
               }
@@ -144,7 +144,7 @@ function CustomChartTooltip({
               let labelColor = '#a0a7b5';
 
               if (lowerK.includes('net') && lowerK.includes('worth')) { labelText = 'Net Worth'; labelColor = '#3985f5'; }
-              else if (lowerK === 'balance' || lowerK === 'liquid_balance' || lowerK === 'liquid') { labelText = 'Total Balance'; labelColor = '#fff'; }
+              else if (lowerK === 'balance' || lowerK === 'liquid_balance' || lowerK === 'liquid') { labelText = 'Liquid Cash'; labelColor = '#12b76a'; }
               else if (lowerK.includes('invest')) { labelText = 'Invested'; labelColor = '#70a7ff'; }
               else if (lowerK.includes('to_me') || lowerK === 'owed') { labelText = 'Owed to you'; labelColor = '#d99516'; }
               else if (lowerK.includes('i_owe') || lowerK.includes('you_owe')) { labelText = 'Debt'; labelColor = '#f0444f'; }
@@ -224,7 +224,8 @@ export default function DashboardPage() {
 
   // Compute Liquid Balance chart data
   const liquidBalanceChartData = useMemo(() => {
-    if (!summary?.balance_history || !summary?.accounts || !transactions.length) return [];
+    if (!summary?.balance_history) return [];
+    if (!summary?.accounts || !transactions.length) return summary.balance_history;
 
     const savingsAccounts = summary.accounts.filter(a => ['savings', 'cash'].includes(a.type));
     const sortedTxs = [...transactions].sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime());
@@ -687,18 +688,15 @@ export default function DashboardPage() {
                       content={<CustomChartTooltip showBreakdown={false} currency={user?.currency} />} 
                       cursor={{ stroke: '#2e3842', strokeWidth: 1 }} 
                     />
-                    {summary.accounts?.filter(a => ['savings', 'cash'].includes(a.type)).map((acc) => (
-                      <Area 
-                        key={acc.id} 
-                        type="monotone" 
-                        stackId="1" 
-                        dataKey={acc.name} 
-                        stroke="#12b76a" 
-                        strokeWidth={2.5} 
-                        fillOpacity={1} 
-                        fill="url(#colorLiquid)" 
-                      />
-                    ))}
+                    <Area 
+                      type="monotone" 
+                      dataKey="balance" 
+                      name="Liquid Balance" 
+                      stroke="#12b76a" 
+                      strokeWidth={2.5} 
+                      fillOpacity={1} 
+                      fill="url(#colorLiquid)" 
+                    />
                   </AreaChart>
                 </ResponsiveContainer>
               ) : (
