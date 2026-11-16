@@ -27,6 +27,8 @@ class Account(Base):
     asset_class = Column(String, nullable=True)
     asset_subclass = Column(String, nullable=True)
     credit_limit = Column(Float, nullable=True)
+    billing_date = Column(Integer, nullable=True)
+    due_date = Column(Integer, nullable=True)
     salary_amount = Column(Float, nullable=True)
     salary_account_id = Column(Integer, ForeignKey("accounts.id"), nullable=True)
     interest_rate = Column(Float, nullable=True)

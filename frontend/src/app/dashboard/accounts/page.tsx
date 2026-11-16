@@ -29,6 +29,8 @@ interface Account {
   asset_class?: string;
   asset_subclass?: string;
   credit_limit?: number;
+  billing_date?: number;
+  due_date?: number;
   salary_amount?: number;
   interest_rate?: number;
   maturity_date?: string;
@@ -109,6 +111,8 @@ export default function AccountsPage() {
   // Calculations
   const totalLiquid = useMemo(() => bankAccounts.reduce((sum, a) => sum + (Number(a.balance) || 0), 0), [bankAccounts]);
   const totalCreditDebt = useMemo(() => creditAccounts.reduce((sum, a) => sum + Math.abs(Number(a.balance) || 0), 0), [creditAccounts]);
+  const totalCreditLimit = useMemo(() => creditAccounts.reduce((sum, a) => sum + (Number(a.credit_limit) || 0), 0), [creditAccounts]);
+  const totalCreditUtilization = useMemo(() => totalCreditLimit > 0 ? (totalCreditDebt / totalCreditLimit) * 100 : 0, [totalCreditDebt, totalCreditLimit]);
   const totalInvested = useMemo(() => investmentAccounts.reduce((sum, a) => sum + (Number(a.balance) || 0), 0), [investmentAccounts]);
   
   const totalOwedToMe = useMemo(() => friendAccounts.reduce((sum, a) => a.balance > 0 ? sum + a.balance : sum, 0), [friendAccounts]);
@@ -176,6 +180,13 @@ export default function AccountsPage() {
   }
 
   /* ---------------- CARD RENDERERS ---------------- */
+
+  const getOrdinal = (day?: number) => {
+    if (!day) return "";
+    const s = ["th", "st", "nd", "rd"];
+    const v = day % 100;
+    return `${day}${s[(v - 20) % 10] || s[v] || s[0]}`;
+  };
 
   const renderBankCard = (acc: Account) => {
     const logo = getAccountLogo(acc.name);
@@ -269,6 +280,17 @@ export default function AccountsPage() {
               />
             </div>
           </div>
+
+          {(acc.billing_date || acc.due_date) && (
+            <div className="mt-3 flex items-center justify-between text-[10px] text-[#8d9590] bg-[#1a2026] px-2.5 py-1 rounded-lg border border-[#27313a]">
+              {acc.billing_date ? (
+                <span>Bill: <b className="text-[#f4f6f2] font-medium">{getOrdinal(acc.billing_date)}</b></span>
+              ) : <span />}
+              {acc.due_date && (
+                <span>Due: <b className="text-[#ffb43b] font-medium">{getOrdinal(acc.due_date)}</b></span>
+              )}
+            </div>
+          )}
 
           <div className="mt-4 pt-3 border-t border-[#22282d] flex items-center justify-between text-xs">
             <span className="text-[#8d9590] text-[11px]">
@@ -642,6 +664,17 @@ export default function AccountsPage() {
               <h3 className="font-bold text-sm text-[#f4f6f2]">Credit Cards & Pay Later</h3>
               <span className="text-xs text-[#8d9590] font-normal">({filteredCredit.length})</span>
               <span className="text-xs text-[#f2a51a] ml-1 font-medium">• Outstanding: {formatCurrency(totalCreditDebt)}</span>
+              {totalCreditLimit > 0 && (
+                <span className={`text-xs ml-1 font-medium ${
+                  totalCreditUtilization > 70 
+                    ? 'text-[#f0444f]' 
+                    : totalCreditUtilization > 30 
+                    ? 'text-[#f2a51a]' 
+                    : 'text-[#12b76a]'
+                }`}>
+                  • Utilization: {totalCreditUtilization.toFixed(0)}% ({formatCurrency(totalCreditDebt)} / {formatCurrency(totalCreditLimit)})
+                </span>
+              )}
             </div>
             {filteredCredit.length === 0 ? (
               renderEmptyState("Credit Cards", "loan")
@@ -728,8 +761,22 @@ export default function AccountsPage() {
       {/* 4C. DEDICATED "CREDIT & PAY LATER" TAB */}
       {activeTab === "credit" && (
         <div className="space-y-4">
-          <div className="flex items-center justify-between">
-            <h3 className="text-sm font-semibold text-[#f4f6f2]">Credit Cards & Pay Later Accounts ({filteredCredit.length})</h3>
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+            <div className="flex items-center gap-2 flex-wrap">
+              <h3 className="text-sm font-semibold text-[#f4f6f2]">Credit Cards & Pay Later Accounts ({filteredCredit.length})</h3>
+              <span className="text-xs text-[#f2a51a] font-medium">• Outstanding: {formatCurrency(totalCreditDebt)}</span>
+              {totalCreditLimit > 0 && (
+                <span className={`text-xs font-medium ${
+                  totalCreditUtilization > 70 
+                    ? 'text-[#f0444f]' 
+                    : totalCreditUtilization > 30 
+                    ? 'text-[#f2a51a]' 
+                    : 'text-[#12b76a]'
+                }`}>
+                  • Utilization: {totalCreditUtilization.toFixed(0)}% ({formatCurrency(totalCreditDebt)} / {formatCurrency(totalCreditLimit)})
+                </span>
+              )}
+            </div>
             <span className="text-xs text-[#8d9590]">Keep utilization under 30% for healthy credit scoring</span>
           </div>
           {filteredCredit.length === 0 ? (

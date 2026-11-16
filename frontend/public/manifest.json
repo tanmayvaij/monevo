@@ -1,7 +1,7 @@
 {
-  "name": "Monevo",
-  "short_name": "Monevo",
-  "description": "Monevo - Personal Finance Manager",
+  "name": "VittOS",
+  "short_name": "VittOS",
+  "description": "VittOS - Personal Finance Operating System",
   "start_url": "/",
   "display": "standalone",
   "background_color": "#000000",

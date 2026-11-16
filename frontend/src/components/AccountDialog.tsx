@@ -23,6 +23,29 @@ const ASSET_CLASSES: Record<string, string[]> = {
   "Alternative": ["Crypto", "Gold", "Real Estate"]
 };
 
+const SAVINGS_BANKS = [
+  "State Bank of India (SBI)", "HDFC Bank", "ICICI Bank", "Axis Bank", 
+  "Kotak Mahindra Bank", "Punjab National Bank (PNB)", "Bank of Baroda", 
+  "Canara Bank", "Union Bank of India", "IDFC First Bank", "IndusInd Bank", 
+  "Yes Bank", "Bank of India", "Central Bank of India", "Indian Bank", "UCO Bank",
+  "City Union Bank", "HSBC Bank",
+  "Slice Bank", "Jupiter", "Fi Money", "Paytm Payments Bank", "Airtel Payments Bank", "AU Small Finance Bank",
+  "Unity Small Finance Bank", "Suryoday Small Finance Bank"
+];
+
+const CREDIT_CARDS = [
+  "Amazon Pay ICICI Credit Card", "Amazon Pay Later", "Slice Credit Card", "Stable Money Suryoday Credit Card",
+  "HDFC Millennia Credit Card", "HDFC Regalia Credit Card", "HDFC Credit Card", 
+  "SBI SimplyCLICK Credit Card", "SBI SimplySAVE Credit Card", "SBI Credit Card",
+  "ICICI Coral Credit Card", "ICICI Platinum Credit Card", "ICICI Credit Card", 
+  "Axis Flipkart Credit Card", "Axis Ace Credit Card", "Axis Credit Card",
+  "Kotak League Credit Card", "Kotak Credit Card", 
+  "IndusInd Tiger Credit Card", "IndusInd Legend Credit Card", "IndusInd Credit Card", 
+  "IDFC First Millennia Credit Card", "IDFC First Wealth Credit Card",
+  "City Union Bank Salary Se Credit Card",
+  "OneCard", "CRED"
+];
+
 export function AccountDialog({ 
   mode, 
   account, 
@@ -68,6 +91,8 @@ export function AccountDialog({
   const [assetClass, setAssetClass] = useState("");
   const [assetSubclass, setAssetSubclass] = useState("");
   const [creditLimit, setCreditLimit] = useState("");
+  const [billingDate, setBillingDate] = useState("");
+  const [dueDate, setDueDate] = useState("");
   const [salaryAmount, setSalaryAmount] = useState("");
   const [salaryAccountId, setSalaryAccountId] = useState("");
   const [interestRate, setInterestRate] = useState("");
@@ -97,6 +122,8 @@ export function AccountDialog({
         setAssetClass(account.asset_class || "");
         setAssetSubclass(account.asset_subclass || "");
         setCreditLimit(account.credit_limit ? account.credit_limit.toString() : "");
+        setBillingDate(account.billing_date ? account.billing_date.toString() : "");
+        setDueDate(account.due_date ? account.due_date.toString() : "");
         setSalaryAmount(account.salary_amount ? account.salary_amount.toString() : "");
         setSalaryAccountId(account.salary_account_id ? account.salary_account_id.toString() : "");
         setInterestRate(account.interest_rate != null ? account.interest_rate.toString() : "");
@@ -156,6 +183,8 @@ export function AccountDialog({
         setAssetClass(defaultType === 'loan' ? "Credit Card" : "");
         setAssetSubclass("");
         setCreditLimit("");
+        setBillingDate("");
+        setDueDate("");
         setSalaryAmount("");
         setSalaryAccountId("");
         setInterestRate("");
@@ -213,7 +242,17 @@ export function AccountDialog({
       }
       
       if (type === "loan") {
+        payload.asset_class = assetClass || "Credit Card";
         payload.credit_limit = creditLimit ? parseFloat(creditLimit) : null;
+        if (assetClass === "Credit Card") {
+          const bDate = parseInt(billingDate, 10);
+          const dDate = parseInt(dueDate, 10);
+          payload.billing_date = !isNaN(bDate) && bDate >= 1 && bDate <= 31 ? bDate : null;
+          payload.due_date = !isNaN(dDate) && dDate >= 1 && dDate <= 31 ? dDate : null;
+        } else {
+          payload.billing_date = null;
+          payload.due_date = null;
+        }
       }
       if (type === "company") {
         payload.salary_amount = salaryAmount ? parseFloat(salaryAmount) : null;
@@ -446,20 +485,8 @@ export function AccountDialog({
                   </SelectValue>
                 </SelectTrigger>
                 <SelectContent>
-                  {[
-                    "State Bank of India (SBI)", "HDFC Bank", "ICICI Bank", "Axis Bank", 
-                    "Kotak Mahindra Bank", "Punjab National Bank (PNB)", "Bank of Baroda", 
-                    "Canara Bank", "Union Bank of India", "IDFC First Bank", "IndusInd Bank", 
-                    "Yes Bank", "Bank of India", "Central Bank of India", "Indian Bank", "UCO Bank",
-                    "Slice Bank", "Jupiter", "Fi Money", "Paytm Payments Bank", "Airtel Payments Bank", "AU Small Finance Bank"
-                  ].concat(
-                    (mode === 'edit' && name && ![
-                      "State Bank of India (SBI)", "HDFC Bank", "ICICI Bank", "Axis Bank", 
-                      "Kotak Mahindra Bank", "Punjab National Bank (PNB)", "Bank of Baroda", 
-                      "Canara Bank", "Union Bank of India", "IDFC First Bank", "IndusInd Bank", 
-                      "Yes Bank", "Bank of India", "Central Bank of India", "Indian Bank", "UCO Bank",
-                      "Slice Bank", "Jupiter", "Fi Money", "Paytm Payments Bank", "Airtel Payments Bank", "AU Small Finance Bank"
-                    ].includes(name)) ? [name] : []
+                  {SAVINGS_BANKS.concat(
+                    (mode === 'edit' && name && !SAVINGS_BANKS.includes(name)) ? [name] : []
                   ).map(bank => (
                     <SelectItem key={bank} value={bank}>
                       <div className="flex items-center gap-2">
@@ -495,28 +522,8 @@ export function AccountDialog({
                   </SelectValue>
                 </SelectTrigger>
                 <SelectContent>
-                  {[
-                    "Amazon Pay ICICI Credit Card", "Amazon Pay Later", "Slice Credit Card", "Stable Money Suryoday Credit Card",
-                    "HDFC Millennia Credit Card", "HDFC Regalia Credit Card", "HDFC Credit Card", 
-                    "SBI SimplyCLICK Credit Card", "SBI SimplySAVE Credit Card", "SBI Credit Card",
-                    "ICICI Coral Credit Card", "ICICI Platinum Credit Card", "ICICI Credit Card", 
-                    "Axis Flipkart Credit Card", "Axis Ace Credit Card", "Axis Credit Card",
-                    "Kotak League Credit Card", "Kotak Credit Card", 
-                    "IndusInd Tiger Credit Card", "IndusInd Legend Credit Card", "IndusInd Credit Card", 
-                    "IDFC First Millennia Credit Card", "IDFC First Wealth Credit Card",
-                    "OneCard", "CRED"
-                  ].concat(
-                    (mode === 'edit' && name && ![
-                      "Amazon Pay ICICI Credit Card", "Amazon Pay Later", "Slice Credit Card", "Stable Money Suryoday Credit Card",
-                      "HDFC Millennia Credit Card", "HDFC Regalia Credit Card", "HDFC Credit Card", 
-                      "SBI SimplyCLICK Credit Card", "SBI SimplySAVE Credit Card", "SBI Credit Card",
-                      "ICICI Coral Credit Card", "ICICI Platinum Credit Card", "ICICI Credit Card", 
-                      "Axis Flipkart Credit Card", "Axis Ace Credit Card", "Axis Credit Card",
-                      "Kotak League Credit Card", "Kotak Credit Card", 
-                      "IndusInd Tiger Credit Card", "IndusInd Legend Credit Card", "IndusInd Credit Card", 
-                      "IDFC First Millennia Credit Card", "IDFC First Wealth Credit Card",
-                      "OneCard", "CRED"
-                    ].includes(name)) ? [name] : []
+                  {CREDIT_CARDS.concat(
+                    (mode === 'edit' && name && !CREDIT_CARDS.includes(name)) ? [name] : []
                   ).map(cc => (
                     <SelectItem key={cc} value={cc}>
                       <div className="flex items-center gap-2">
@@ -575,6 +582,37 @@ export function AccountDialog({
                   placeholder="e.g. 50000" 
                 />
               </div>
+
+              {assetClass === "Credit Card" && (
+                <div className="grid grid-cols-2 gap-3">
+                  <div className="space-y-2">
+                    <Label htmlFor="billing-date">Billing Date</Label>
+                    <Input 
+                      id="billing-date"
+                      type="number" 
+                      min={1} 
+                      max={31} 
+                      value={billingDate} 
+                      onChange={(e) => setBillingDate(e.target.value)} 
+                      placeholder="e.g. 15" 
+                    />
+                    <p className="text-[11px] text-muted-foreground">Day of month (1–31)</p>
+                  </div>
+                  <div className="space-y-2">
+                    <Label htmlFor="due-date">Due Date</Label>
+                    <Input 
+                      id="due-date"
+                      type="number" 
+                      min={1} 
+                      max={31} 
+                      value={dueDate} 
+                      onChange={(e) => setDueDate(e.target.value)} 
+                      placeholder="e.g. 5" 
+                    />
+                    <p className="text-[11px] text-muted-foreground">Day of month (1–31)</p>
+                  </div>
+                </div>
+              )}
             </div>
           )}
 

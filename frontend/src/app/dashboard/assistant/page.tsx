@@ -46,7 +46,7 @@ export default function AssistantPage() {
     if (currentSessionId) {
       fetchHistory(currentSessionId);
     } else {
-      setMessages([{ role: "assistant", content: "Hi there! I'm Monevo AI, your personal financial assistant. How can I help you today?" }]);
+      setMessages([{ role: "assistant", content: "Hi there! I'm VittOS AI, your personal financial assistant. How can I help you today?" }]);
     }
   }, [currentSessionId]);
 
@@ -56,7 +56,7 @@ export default function AssistantPage() {
       if (response.data && response.data.length > 0) {
         setMessages(response.data);
       } else {
-        setMessages([{ role: "assistant", content: "Hi there! I'm Monevo AI, your personal financial assistant. How can I help you today?" }]);
+        setMessages([{ role: "assistant", content: "Hi there! I'm VittOS AI, your personal financial assistant. How can I help you today?" }]);
       }
     } catch (error) {
       console.error("Failed to fetch chat history:", error);
@@ -142,7 +142,7 @@ export default function AssistantPage() {
             <Sparkles className="w-5 h-5 text-primary" />
           </div>
           <div>
-            <h1 className="font-semibold text-lg leading-tight">Monevo AI</h1>
+            <h1 className="font-semibold text-lg leading-tight">VittOS AI</h1>
             <p className="text-xs text-muted-foreground">Your personal assistant</p>
           </div>
         </div>

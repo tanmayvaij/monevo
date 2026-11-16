@@ -438,6 +438,8 @@ def get_finance_summary(db: Session = Depends(database.get_db), current_user: mo
             "asset_class": acc.asset_class,
             "asset_subclass": acc.asset_subclass,
             "credit_limit": acc.credit_limit,
+            "billing_date": acc.billing_date,
+            "due_date": acc.due_date,
             "salary_amount": acc.salary_amount,
             "salary_account_id": acc.salary_account_id,
             "interest_rate": acc.interest_rate,

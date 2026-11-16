@@ -264,7 +264,7 @@ export default function TransactionsPage() {
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `monevo_transactions_${accName}_${format(new Date(), 'yyyy-MM-dd')}.csv`;
+    a.download = `vittos_transactions_${accName}_${format(new Date(), 'yyyy-MM-dd')}.csv`;
     a.click();
     URL.revokeObjectURL(url);
   };

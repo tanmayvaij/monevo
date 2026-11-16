@@ -10,7 +10,7 @@ env = Environment(loader=FileSystemLoader(templates_dir))
 
 # Note: In a real production app, you would use a verified domain like 'updates@monevo.com'.
 # Now using your custom verified domain!
-FROM_EMAIL = "Monevo Assistant <monevo@tanmayvaij.dev>"
+FROM_EMAIL = "VittOS Assistant <vittos@tanmayvaij.dev>"
 
 def send_daily_tasks_email(to_email: str, name: str, date_str: str, tasks: list):
     """Sends a daily task reminder email."""

@@ -34,7 +34,7 @@ export function InitialBalanceModal({ open, onComplete }: { open: boolean, onCom
     <Dialog open={open} onOpenChange={() => {}}>
       <DialogContent className="sm:max-w-[425px] [&>button]:hidden">
         <DialogHeader>
-          <DialogTitle>Welcome to Monevo!</DialogTitle>
+          <DialogTitle>Welcome to VittOS!</DialogTitle>
           <DialogDescription>
             Let's get started by setting your current initial balance.
           </DialogDescription>

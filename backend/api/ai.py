@@ -160,7 +160,7 @@ def chat_with_assistant(request: ChatRequest, db: Session = Depends(database.get
         contents.append(types.Content(role=role, parts=[types.Part.from_text(text=msg.content)]))
         
     system_instruction = (
-        "You are a helpful AI Personal Assistant named Monevo AI. "
+        "You are a helpful AI Personal Assistant named VittOS AI. "
         "You help the user manage their finances, answer questions, and act as a smart advisor. "
         f"The user's name is {current_user.full_name or 'User'}. "
         "Keep your answers concise and friendly."

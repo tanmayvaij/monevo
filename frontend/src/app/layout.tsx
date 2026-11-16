@@ -9,13 +9,13 @@ const outfit = Outfit({
 });
 
 export const metadata: Metadata = {
-  title: "Monevo - Personal Finance",
+  title: "VittOS - Personal Finance",
   manifest: "/manifest.json",
   themeColor: "#000000",
   appleWebApp: {
     capable: true,
     statusBarStyle: "default",
-    title: "Monevo",
+    title: "VittOS",
   },
   formatDetection: {
     telephone: false,

@@ -45,7 +45,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
   return (
     <div className="app">
       <aside className="sidebar">
-        <div className="brand"><Image src="/icon-192x192.png" alt="Monevo" width={32} height={32} className="w-8 h-8 rounded shadow-sm mr-1 object-contain" /><span>monevo</span></div>
+        <div className="brand"><Image src="/icon-192x192.png" alt="VittOS" width={32} height={32} className="w-8 h-8 rounded shadow-sm mr-1 object-contain" /><span>VittOS</span></div>
         <div className="navlabel">Finance</div>
         <Link className={`nav ${pathname === '/dashboard' ? 'active' : ''}`} href="/dashboard"><span className="navicon">⌂</span><span>Overview</span></Link>
         <Link className={`nav ${pathname === '/dashboard/accounts' ? 'active' : ''}`} href="/dashboard/accounts"><span className="navicon">▣</span><span>Accounts</span></Link>

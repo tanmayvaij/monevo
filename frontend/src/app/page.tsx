@@ -53,8 +53,8 @@ export default function LandingPage() {
         {/* Nav */}
         <nav className="flex items-center justify-center md:justify-between py-4 md:py-6">
           <div className="flex items-center gap-3">
-            <img src="/icon-512x512.png" alt="Monevo" className="w-10 h-10 mix-blend-screen" />
-            <span className="text-2xl font-bold tracking-tight">Monevo</span>
+            <img src="/icon-512x512.png" alt="VittOS" className="w-10 h-10 mix-blend-screen" />
+            <span className="text-2xl font-bold tracking-tight">VittOS</span>
           </div>
         </nav>
 
@@ -84,7 +84,7 @@ export default function LandingPage() {
             <div className="relative w-full flex justify-center z-20 md:hidden py-10">
               <img 
                 src="/hero-mockup.png" 
-                alt="Monevo App Mockup Mobile" 
+                alt="VittOS App Mockup Mobile" 
                 className="w-full max-w-[115%] h-auto object-contain transition-transform duration-1000 scale-[1.05]" 
               />
             </div>
@@ -181,7 +181,7 @@ export default function LandingPage() {
           <div className="relative w-full h-full hidden md:flex items-center justify-center z-20">
             <img 
               src="/hero-mockup.png" 
-              alt="Monevo App Mockup" 
+              alt="VittOS App Mockup" 
               className="w-full max-w-[110%] h-auto object-contain transition-transform duration-1000 hover:scale-[1.03] animate-[fade-in_1s_ease-out]" 
             />
           </div>
