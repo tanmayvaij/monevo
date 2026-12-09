@@ -33,6 +33,23 @@ def get_current_user(token: str = Depends(oauth2_scheme), db: Session = Depends(
         raise credentials_exception
     return user
 
+@router.post("/auth/login", response_model=schemas.Token)
+def login_with_password(request: schemas.LoginRequest, db: Session = Depends(database.get_db)):
+    identifier = request.username.strip().lower()
+    user = db.query(models.User).filter(
+        (models.User.username == identifier) | (models.User.email == identifier)
+    ).first()
+    if not user or not user.hashed_password or not auth.verify_password(request.password, user.hashed_password):
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Invalid username or password",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
+    access_token = auth.create_access_token(data={"sub": user.email})
+    refresh_token = auth.create_refresh_token(data={"sub": user.email})
+    return {"access_token": access_token, "token_type": "bearer", "refresh_token": refresh_token}
+
+
 @router.post("/auth/firebase", response_model=schemas.Token)
 def firebase_login(request: FirebaseTokenRequest, db: Session = Depends(database.get_db)):
     try:
@@ -96,8 +113,24 @@ def update_user_preferences(prefs: schemas.UserPreferencesUpdate, db: Session = 
     db.refresh(current_user)
     return current_user
 
+def _verify_account_ownership(db: Session, account_id: int | None, user_id: int, label: str = "Account"):
+    if account_id is None:
+        return
+    exists = db.query(models.Account.id).filter(
+        models.Account.id == account_id,
+        models.Account.user_id == user_id
+    ).first()
+    if not exists:
+        raise HTTPException(status_code=404, detail=f"{label} not found")
+
+
+def _naive_dt(dt: datetime) -> datetime:
+    return dt.replace(tzinfo=None) if dt.tzinfo is not None else dt
+
+
 @router.post("/accounts", response_model=schemas.AccountResponse)
 def create_account(account: schemas.AccountCreate, db: Session = Depends(database.get_db), current_user: models.User = Depends(get_current_user)):
+    _verify_account_ownership(db, account.salary_account_id, current_user.id, "Salary account")
     db_account = models.Account(**account.model_dump(), user_id=current_user.id)
     db.add(db_account)
     db.commit()
@@ -171,8 +204,17 @@ def delete_account(account_id: int, db: Session = Depends(database.get_db), curr
     if not account:
         raise HTTPException(status_code=404, detail="Account not found")
         
-    # Delete associated transactions
-    db.query(models.Transaction).filter(models.Transaction.account_id == account_id).delete()
+    # Clear salary_account_id references from other accounts
+    db.query(models.Account).filter(
+        models.Account.salary_account_id == account_id,
+        models.Account.user_id == current_user.id
+    ).update({"salary_account_id": None}, synchronize_session=False)
+
+    # Delete associated transactions (both outgoing and incoming)
+    db.query(models.Transaction).filter(
+        (models.Transaction.account_id == account_id) |
+        (models.Transaction.to_account_id == account_id)
+    ).delete(synchronize_session=False)
     
     # Delete associated recurring transactions
     db.query(models.RecurringTransaction).filter(
@@ -187,6 +229,8 @@ def delete_account(account_id: int, db: Session = Depends(database.get_db), curr
 
 @router.post("/transactions", response_model=schemas.TransactionResponse)
 def create_transaction(transaction: schemas.TransactionCreate, db: Session = Depends(database.get_db), current_user: models.User = Depends(get_current_user)):
+    _verify_account_ownership(db, transaction.account_id, current_user.id, "Account")
+    _verify_account_ownership(db, transaction.to_account_id, current_user.id, "Destination account")
     db_transaction = models.Transaction(**transaction.model_dump(), user_id=current_user.id)
     db.add(db_transaction)
     db.commit()
@@ -210,6 +254,10 @@ def update_transaction(transaction_id: int, transaction_update: schemas.Transact
     new_type = transaction_update.type if transaction_update.type is not None else transaction.type
 
     update_data = transaction_update.model_dump(exclude_unset=True)
+    if "account_id" in update_data:
+        _verify_account_ownership(db, update_data["account_id"], current_user.id, "Account")
+    if "to_account_id" in update_data:
+        _verify_account_ownership(db, update_data["to_account_id"], current_user.id, "Destination account")
     for key, value in update_data.items():
         setattr(transaction, key, value)
         
@@ -264,6 +312,8 @@ def get_recurring_transactions(db: Session = Depends(database.get_db), current_u
 
 @router.post("/recurring", response_model=schemas.RecurringTransactionResponse)
 def create_recurring_transaction(recurring: schemas.RecurringTransactionCreate, db: Session = Depends(database.get_db), current_user: models.User = Depends(get_current_user)):
+    _verify_account_ownership(db, recurring.account_id, current_user.id, "Account")
+    _verify_account_ownership(db, recurring.to_account_id, current_user.id, "Destination account")
     db_recurring = models.RecurringTransaction(**recurring.dict(), user_id=current_user.id)
     db.add(db_recurring)
     db.commit()
@@ -304,7 +354,7 @@ def get_finance_summary(db: Session = Depends(database.get_db), current_user: mo
     legacy_invested = 0
     legacy_lent = 0
     
-    sorted_txs = sorted(transactions, key=lambda x: (x.date, x.id))
+    sorted_txs = sorted(transactions, key=lambda x: (_naive_dt(x.date), x.id))
     
     for t in sorted_txs:
         amount_change = 0
@@ -377,7 +427,7 @@ def get_finance_summary(db: Session = Depends(database.get_db), current_user: mo
         
         invested_history_map[day_str] = sum(bal for aid, bal in acc_balances.items() if acc_types.get(aid) == 'investment') + legacy_invested
         owed_to_me_history_map[day_str] = sum(bal for aid, bal in acc_balances.items() if acc_types.get(aid) in ['borrower', 'company'] and bal > 0) + legacy_lent
-        owed_by_me_history_map[day_str] = sum(abs(bal) for aid, bal in acc_balances.items() if acc_types.get(aid) in ['borrower', 'company'] and bal < 0) + sum(abs(bal) for aid, bal in acc_balances.items() if acc_types.get(aid) == 'credit' and bal < 0)
+        owed_by_me_history_map[day_str] = sum(abs(bal) for aid, bal in acc_balances.items() if acc_types.get(aid) in ['borrower', 'company'] and bal < 0) + sum(abs(bal) for aid, bal in acc_balances.items() if acc_types.get(aid) in ['credit', 'loan'] and bal < 0)
             
     balance_history = []
     if balance_history_map or networth_history_map:
@@ -450,8 +500,8 @@ def get_finance_summary(db: Session = Depends(database.get_db), current_user: mo
         })
         
     liquid_balance = sum(acc['balance'] for acc in account_balances if acc['type'] in ['savings', 'cash'])
-    credit_debt = sum(acc['balance'] for acc in account_balances if acc['type'] == 'credit')
-    loan_debt = sum(acc['balance'] for acc in account_balances if acc['type'] == 'loan')
+    credit_debt = sum(acc['balance'] for acc in account_balances if acc['type'] == 'credit' or (acc['type'] == 'loan' and acc.get('asset_class') == 'Credit Card'))
+    loan_debt = sum(acc['balance'] for acc in account_balances if acc['type'] == 'loan' and acc.get('asset_class') != 'Credit Card')
     
     invested_accounts_balance = sum(acc['balance'] for acc in account_balances if acc['type'] == 'investment')
     legacy_invested = sum(t.amount for t in transactions if t.type == 'investment' and t.to_account_id is None) - sum(t.amount for t in transactions if t.type == 'investment_withdrawn' and t.to_account_id is None)

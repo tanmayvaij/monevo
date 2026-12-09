@@ -1,10 +1,7 @@
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
-from sqlalchemy.orm import Session
-from datetime import datetime
-from apscheduler.triggers.cron import CronTrigger
-from api import routes, database, models, auth, ai, tasks, mail, mail_routes
-from api.database import get_db
+import os
+from api import routes, ai, tasks, mail_routes
 from api.scheduler import start_scheduler
 from contextlib import asynccontextmanager
 import firebase_admin
@@ -12,20 +9,6 @@ from firebase_admin import credentials
 
 cred = credentials.Certificate("monevo.serviceaccount.json")
 firebase_admin.initialize_app(cred)
-
-@asynccontextmanager
-async def run_daily_jobs():
-    print(f"[{datetime.now()}] Running daily jobs (Recurring TXs and Task Emails)...")
-    db: Session = next(get_db())
-    
-    # 1. Handle Recurring Transactions
-    try:
-        active_recurring = db.query(models.RecurringTransaction).filter(
-            models.RecurringTransaction.is_active == True
-        ).all()
-        # ... logic continues inside
-    finally:
-        db.close()
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
@@ -36,9 +19,18 @@ async def lifespan(app: FastAPI):
 
 app = FastAPI(title="Backend API", lifespan=lifespan)
 
+cors_origins_env = os.getenv("CORS_ORIGINS")
+frontend_url = os.getenv("FRONTEND_URL")
+if cors_origins_env:
+    allow_origins = [o.strip() for o in cors_origins_env.split(",") if o.strip()]
+else:
+    allow_origins = ["http://localhost:3000", "http://127.0.0.1:3000"]
+    if frontend_url and frontend_url.rstrip("/") not in allow_origins:
+        allow_origins.append(frontend_url.rstrip("/"))
+
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
+    allow_origins=allow_origins,
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],

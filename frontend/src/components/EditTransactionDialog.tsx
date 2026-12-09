@@ -1,3 +1,4 @@
+/* eslint-disable @next/next/no-img-element */
 "use client";
 
 import { useState, useEffect } from "react";
@@ -8,6 +9,7 @@ import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import api from "@/lib/api";
 import { Edit2 } from "lucide-react";
+import { getCategoriesForType, getCategoryVisuals3D } from "@/lib/categories";
 
 interface EditTransactionDialogProps {
   transaction: any;
@@ -260,7 +262,28 @@ export function EditTransactionDialog({ transaction, onUpdate, children }: EditT
           </div>
           <div className="space-y-2">
             <Label htmlFor={`category-${transaction.id}`}>Category</Label>
-            <Input id={`category-${transaction.id}`} value={category} onChange={(e) => setCategory(e.target.value)} required />
+            <Select value={category} onValueChange={(val) => { if (val) setCategory(val); }}>
+              <SelectTrigger id={`category-${transaction.id}`}>
+                <SelectValue placeholder="Select category">
+                  {category && (
+                    <span className="flex items-center gap-2">
+                      <img src={getCategoryVisuals3D(category, type).iconSrc} alt="" className="w-4 h-4 object-contain" />
+                      <span>{category}</span>
+                    </span>
+                  )}
+                </SelectValue>
+              </SelectTrigger>
+              <SelectContent>
+                {getCategoriesForType(type, category).map((cat) => (
+                  <SelectItem key={cat} value={cat}>
+                    <span className="flex items-center gap-2">
+                      <img src={getCategoryVisuals3D(cat, type).iconSrc} alt="" className="w-4 h-4 object-contain" />
+                      <span>{cat}</span>
+                    </span>
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
           </div>
           <div className="space-y-2">
             <Label htmlFor={`description-${transaction.id}`}>Description (Optional)</Label>

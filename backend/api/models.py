@@ -7,8 +7,10 @@ class User(Base):
     __tablename__ = "users"
 
     id = Column(Integer, primary_key=True, index=True)
+    username = Column(String, unique=True, index=True, nullable=True)
     email = Column(String, unique=True, index=True)
     full_name = Column(String)
+    hashed_password = Column(String, nullable=True)
     currency = Column(String, default="USD", server_default="USD")
     email_notifications_enabled = Column(Boolean, default=True, server_default="1")
 

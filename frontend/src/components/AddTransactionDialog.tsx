@@ -1,3 +1,4 @@
+/* eslint-disable @next/next/no-img-element */
 "use client";
 
 import { useState, useEffect } from "react";
@@ -8,6 +9,7 @@ import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import api from "@/lib/api";
 import { PlusCircle } from "lucide-react";
+import { getCategoriesForType, getCategoryVisuals3D } from "@/lib/categories";
 
 export function AddTransactionDialog({ onAdd, children, inline, defaultAccountId }: { onAdd: () => void, children?: React.ReactNode, inline?: boolean, defaultAccountId?: string }) {
   const getLocalDatetime = (dateStr?: string) => {
@@ -24,7 +26,7 @@ export function AddTransactionDialog({ onAdd, children, inline, defaultAccountId
   const [open, setOpen] = useState(false);
   const [type, setType] = useState("expense");
   const [amount, setAmount] = useState("");
-  const [category, setCategory] = useState("");
+  const [category, setCategory] = useState("Food");
   const [description, setDescription] = useState("");
   const [date, setDate] = useState(getLocalDatetime());
   const [accountId, setAccountId] = useState(defaultAccountId || "");
@@ -44,10 +46,24 @@ export function AddTransactionDialog({ onAdd, children, inline, defaultAccountId
         const res = await api.get("/accounts");
         setAccounts(res.data);
         if (res.data.length > 0) {
-          setAccountId(prev => prev || defaultAccountId || res.data[0].id.toString());
-          const invAccounts = res.data.filter((a: any) => a.type === 'investment');
-          if (invAccounts.length > 0) {
-            setToAccountId(invAccounts[0].id.toString());
+          const preferredDefault =
+            res.data.find((a: { id: number; type: string }) => ['savings', 'cash'].includes(a.type)) ||
+            res.data.find((a: { id: number; type: string }) => a.type !== 'investment') ||
+            res.data[0];
+          setAccountId(prev => {
+            if (prev) {
+              const prevAcc = res.data.find((a: { id: number; type: string }) => a.id.toString() === prev);
+              if (prevAcc && (type === 'initial_investment' ? prevAcc.type === 'investment' : prevAcc.type !== 'investment')) {
+                return prev;
+              }
+            }
+            return defaultAccountId || preferredDefault.id.toString();
+          });
+          if (type === 'investment') {
+            const invAccounts = res.data.filter((a: { id: number; type: string }) => a.type === 'investment');
+            setToAccountId(invAccounts.length > 0 ? invAccounts[0].id.toString() : "none");
+          } else {
+            setToAccountId("none");
           }
         }
       } catch (err) {
@@ -130,7 +146,7 @@ export function AddTransactionDialog({ onAdd, children, inline, defaultAccountId
       setOpen(false);
       onAdd();
       setAmount("");
-      setCategory("");
+      setCategory(getCategoriesForType(type)[0] || "Food");
       setDescription("");
       setSplitWithBorrower(false);
       setSelectedBorrowers([]);
@@ -145,7 +161,36 @@ export function AddTransactionDialog({ onAdd, children, inline, defaultAccountId
     <form onSubmit={handleSubmit} className={inline ? "space-y-4" : "space-y-4 pt-4"}>
           <div className="space-y-2">
             <Label htmlFor="type">Type</Label>
-            <Select value={type} onValueChange={(val) => { if (val) setType(val); }}>
+            <Select
+              value={type}
+              onValueChange={(val) => {
+                if (!val) return;
+                setType(val);
+                const validCats = getCategoriesForType(val);
+                if (!validCats.includes(category)) {
+                  setCategory(validCats[0] || "Other");
+                }
+                if (accounts.length > 0 && !defaultAccountId) {
+                  const currentAcc = accounts.find(a => a.id.toString() === accountId);
+                  if (val === 'initial_investment' && currentAcc?.type !== 'investment') {
+                    const inv = accounts.find(a => a.type === 'investment');
+                    if (inv) setAccountId(inv.id.toString());
+                  } else if (val !== 'initial_investment' && currentAcc?.type === 'investment') {
+                    const nonInv = accounts.find(a => ['savings', 'cash'].includes(a.type)) || accounts.find(a => a.type !== 'investment');
+                    if (nonInv) setAccountId(nonInv.id.toString());
+                  }
+                }
+                if (val === 'investment') {
+                  const inv = accounts.find(a => a.type === 'investment');
+                  setToAccountId(inv ? inv.id.toString() : "none");
+                } else if (val === 'reimbursable_expense' || val === 'reimbursement_received') {
+                  const comp = accounts.find(a => a.type === 'company');
+                  setToAccountId(comp ? comp.id.toString() : "none");
+                } else {
+                  setToAccountId("none");
+                }
+              }}
+            >
               <SelectTrigger>
                 <SelectValue placeholder="Select type" />
               </SelectTrigger>
@@ -189,8 +234,8 @@ export function AddTransactionDialog({ onAdd, children, inline, defaultAccountId
               </Label>
               <Select value={toAccountId} onValueChange={(val) => { if (val) setToAccountId(val); }}>
                 <SelectTrigger>
-                  <SelectValue placeholder={type === 'income' ? 'Select Company' : 'Select destination'}>
-                    {accounts.find(a => a.id.toString() === toAccountId)?.name}
+                  <SelectValue placeholder={type === 'income' ? 'None (Optional)' : 'Select destination'}>
+                    {toAccountId === "none" ? "None" : accounts.find(a => a.id.toString() === toAccountId)?.name}
                   </SelectValue>
                 </SelectTrigger>
                 <SelectContent>
@@ -229,7 +274,28 @@ export function AddTransactionDialog({ onAdd, children, inline, defaultAccountId
           </div>
           <div className="space-y-2">
             <Label htmlFor="category">Category</Label>
-            <Input id="category" value={category} onChange={(e) => setCategory(e.target.value)} required={!type.startsWith('initial_')} placeholder="e.g., Groceries, Salary" />
+            <Select value={category} onValueChange={(val) => { if (val) setCategory(val); }}>
+              <SelectTrigger id="category">
+                <SelectValue placeholder="Select category">
+                  {category && (
+                    <span className="flex items-center gap-2">
+                      <img src={getCategoryVisuals3D(category, type).iconSrc} alt="" className="w-4 h-4 object-contain" />
+                      <span>{category}</span>
+                    </span>
+                  )}
+                </SelectValue>
+              </SelectTrigger>
+              <SelectContent>
+                {getCategoriesForType(type, category).map((cat) => (
+                  <SelectItem key={cat} value={cat}>
+                    <span className="flex items-center gap-2">
+                      <img src={getCategoryVisuals3D(cat, type).iconSrc} alt="" className="w-4 h-4 object-contain" />
+                      <span>{cat}</span>
+                    </span>
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
           </div>
           <div className="space-y-2">
             <Label htmlFor="description">Description (Optional)</Label>

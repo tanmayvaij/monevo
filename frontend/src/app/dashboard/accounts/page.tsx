@@ -4,17 +4,10 @@
 import React, { useState, useMemo, useCallback, useRef, useEffect } from "react";
 import useSWR, { mutate } from "swr";
 import fetcher from "@/lib/fetcher";
-import { getAccountLogo } from "@/lib/utils";
 import { AccountDialog } from "@/components/AccountDialog";
 import { Button } from "@/components/ui/button";
 import { format } from "date-fns";
 import { 
-  Landmark, 
-  CreditCard, 
-  TrendingUp, 
-  Users, 
-  Building2, 
-  Wallet, 
   Search, 
   X, 
   Plus, 
@@ -156,12 +149,12 @@ export default function AccountsPage() {
 
   // Tab count indicators
   const tabs = [
-    { id: "all" as TabType, label: "All Accounts", icon: Wallet, count: accounts.length },
-    { id: "bank" as TabType, label: "Bank Accounts", icon: Landmark, count: bankAccounts.length },
-    { id: "credit" as TabType, label: "Credit & Pay Later", icon: CreditCard, count: creditAccounts.length },
-    { id: "investment" as TabType, label: "Investments", icon: TrendingUp, count: investmentAccounts.length },
-    { id: "friend" as TabType, label: "Friends & Split", icon: Users, count: friendAccounts.length },
-    { id: "company" as TabType, label: "Companies", icon: Building2, count: companyAccounts.length },
+    { id: "all" as TabType, label: "All Accounts", iconSrc: "/icons_3d/owed.png", count: accounts.length },
+    { id: "bank" as TabType, label: "Bank Accounts", iconSrc: "/icons_3d/liquid.png", count: bankAccounts.length },
+    { id: "credit" as TabType, label: "Credit & Pay Later", iconSrc: "/icons_3d/debt.png", count: creditAccounts.length },
+    { id: "investment" as TabType, label: "Investments", iconSrc: "/icons_3d/invested.png", count: investmentAccounts.length },
+    { id: "friend" as TabType, label: "Friends & Split", iconSrc: "/icons_3d/friends.png", count: friendAccounts.length },
+    { id: "company" as TabType, label: "Companies", iconSrc: "/icons_3d/company.png", count: companyAccounts.length },
   ];
 
   const getDefaultTypeForTab = (tab: TabType) => {
@@ -176,7 +169,7 @@ export default function AccountsPage() {
   };
 
   if (loading || !summary) {
-    return <div className="p-8 text-[#8d9590]">Loading accounts...</div>;
+    return <div className="p-8 text-[#64748b]">Loading accounts...</div>;
   }
 
   /* ---------------- CARD RENDERERS ---------------- */
@@ -189,7 +182,6 @@ export default function AccountsPage() {
   };
 
   const renderBankCard = (acc: Account) => {
-    const logo = getAccountLogo(acc.name);
     return (
       <AccountDialog 
         key={acc.id} 
@@ -199,26 +191,26 @@ export default function AccountsPage() {
         recurring={recurring} 
         onSuccess={() => { mutate('/accounts'); mutate('/finance/summary'); mutate('/recurring'); }}
       >
-        <div className="group bg-[#15191d] hover:bg-[#1a2025] border border-[#262c31] hover:border-[#38434c] rounded-xl p-4 transition-all duration-200 cursor-pointer flex flex-col justify-between shadow-sm hover:shadow-md overflow-hidden">
+        <div className="group bg-white hover:bg-[#f6f9f7] border border-[#e4ebe7] hover:border-[#cbd5e1] rounded-xl p-4 transition-all duration-200 cursor-pointer flex flex-col justify-between shadow-sm hover:shadow-md overflow-hidden">
           <div className="flex items-start justify-between gap-2.5">
             <div className="flex items-start gap-3 flex-1 min-w-0">
-              <div className={`w-10 h-10 rounded-xl flex items-center justify-center p-1.5 shrink-0 ${logo ? 'bg-white' : 'bg-[#252c28] text-[#b7ff45] border border-[#37443a]'}`}>
-                {logo ? <img src={logo} alt="" className="w-full h-full object-contain" /> : <Landmark className="w-5 h-5" />}
+              <div className="w-10 h-10 rounded-xl flex items-center justify-center p-1.5 shrink-0 bg-[#edf4fe] border border-[#cfe0fb]">
+                <img src="/icons_3d/liquid.png" alt="" className="w-full h-full object-contain" />
               </div>
               <div className="min-w-0 flex-1">
-                <h4 className="font-normal text-sm text-[#f1f4f1] group-hover:text-white leading-snug break-words">{acc.name}</h4>
-                <p className="text-[11px] text-[#8d9590] capitalize mt-0.5">{acc.type} Account</p>
+                <h4 className="font-normal text-sm text-[#111827] group-hover:text-[#109958] leading-snug break-words">{acc.name}</h4>
+                <p className="text-[11px] text-[#64748b] capitalize mt-0.5">{acc.type} Account</p>
               </div>
             </div>
-            <span className="text-[10px] font-medium px-2 py-0.5 rounded-full bg-[#1e252a] text-[#8d9590] border border-[#2d363d] shrink-0 whitespace-nowrap">Liquid</span>
+            <span className="text-[10px] font-medium px-2 py-0.5 rounded-full bg-[#f1f5f3] text-[#64748b] border border-[#e2e8f0] shrink-0 whitespace-nowrap">Liquid</span>
           </div>
 
-          <div className="mt-5 pt-3 border-t border-[#22282d] flex items-end justify-between">
+          <div className="mt-5 pt-3 border-t border-[#eef2ef] flex items-end justify-between">
             <div>
-              <span className="text-[10px] text-[#8d9590] block uppercase tracking-wider font-semibold">Available Balance</span>
-              <span className="text-xl font-bold text-[#f4f6f2] tracking-tight">{formatCurrency(acc.balance)}</span>
+              <span className="text-[10px] text-[#64748b] block uppercase tracking-wider font-semibold">Available Balance</span>
+              <span className="text-xl font-bold text-[#111827] tracking-tight">{formatCurrency(acc.balance)}</span>
             </div>
-            <span className="text-xs text-[#8d9590] group-hover:text-[#b7ff45] transition-colors flex items-center gap-1 font-medium">
+            <span className="text-xs text-[#64748b] group-hover:text-[#109958] transition-colors flex items-center gap-1 font-medium">
               Manage <ArrowRight className="w-3.5 h-3.5" />
             </span>
           </div>
@@ -228,7 +220,6 @@ export default function AccountsPage() {
   };
 
   const renderCreditCard = (acc: Account) => {
-    const logo = getAccountLogo(acc.name);
     const balance = Math.abs(acc.balance || 0);
     const limit = acc.credit_limit || 0;
     const utilization = limit > 0 ? (balance / limit) * 100 : 0;
@@ -243,23 +234,23 @@ export default function AccountsPage() {
         recurring={recurring} 
         onSuccess={() => { mutate('/accounts'); mutate('/finance/summary'); mutate('/recurring'); }}
       >
-        <div className="group bg-[#15191d] hover:bg-[#1a2025] border border-[#262c31] hover:border-[#38434c] rounded-xl p-4 transition-all duration-200 cursor-pointer flex flex-col justify-between shadow-sm hover:shadow-md overflow-hidden">
+        <div className="group bg-white hover:bg-[#f6f9f7] border border-[#e4ebe7] hover:border-[#cbd5e1] rounded-xl p-4 transition-all duration-200 cursor-pointer flex flex-col justify-between shadow-sm hover:shadow-md overflow-hidden">
           <div className="flex items-start justify-between gap-2.5">
             <div className="flex items-start gap-3 flex-1 min-w-0">
-              <div className={`w-10 h-10 rounded-xl flex items-center justify-center p-1.5 shrink-0 ${logo ? 'bg-white' : 'bg-[#312520] text-[#f2a51a] border border-[#48352b]'}`}>
-                {logo ? <img src={logo} alt="" className="w-full h-full object-contain" /> : <CreditCard className="w-5 h-5" />}
+              <div className="w-10 h-10 rounded-xl flex items-center justify-center p-1.5 shrink-0 bg-[#fdeeee] border border-[#f6c5c5]">
+                <img src="/icons_3d/debt.png" alt="" className="w-full h-full object-contain" />
               </div>
               <div className="min-w-0 flex-1">
-                <h4 className="font-normal text-sm text-[#f1f4f1] group-hover:text-white leading-snug break-words">{acc.name}</h4>
-                <p className="text-[11px] text-[#8d9590] mt-0.5">Credit & Pay Later</p>
+                <h4 className="font-normal text-sm text-[#111827] group-hover:text-[#109958] leading-snug break-words">{acc.name}</h4>
+                <p className="text-[11px] text-[#64748b] mt-0.5">Credit & Pay Later</p>
               </div>
             </div>
             <span className={`text-[10px] font-semibold px-2 py-0.5 rounded-full border shrink-0 whitespace-nowrap ${
               utilization > 70 
-                ? 'bg-[#331c1e] text-[#f0444f] border-[#4a2427]' 
+                ? 'bg-[#fdeeee] text-[#ef4444] border-[#f6c5c5]' 
                 : utilization > 30 
-                ? 'bg-[#32261a] text-[#f2a51a] border-[#4b3724]' 
-                : 'bg-[#1b2a22] text-[#12b76a] border-[#294234]'
+                ? 'bg-[#fef5e7] text-[#d97706] border-[#faddb5]' 
+                : 'bg-[#e2f5eb] text-[#12b76a] border-[#c5ebd7]'
             }`}>
               {utilization.toFixed(0)}% Utilized
             </span>
@@ -267,11 +258,11 @@ export default function AccountsPage() {
 
           {/* Utilization bar */}
           <div className="mt-4">
-            <div className="flex justify-between items-center text-[10px] text-[#8d9590] mb-1.5">
-              <span>Outstanding: <b className="text-[#f2a51a] font-semibold">{formatCurrency(balance)}</b></span>
+            <div className="flex justify-between items-center text-[10px] text-[#64748b] mb-1.5">
+              <span>Outstanding: <b className="text-[#d97706] font-semibold">{formatCurrency(balance)}</b></span>
               <span>Limit: <b>{formatCurrency(limit)}</b></span>
             </div>
-            <div className="w-full h-1.5 bg-[#20262b] rounded-full overflow-hidden">
+            <div className="w-full h-1.5 bg-[#e2e8f0] rounded-full overflow-hidden">
               <div 
                 className={`h-full rounded-full transition-all duration-300 ${
                   utilization > 70 ? 'bg-[#f0444f]' : utilization > 30 ? 'bg-[#f2a51a]' : 'bg-[#12b76a]'
@@ -282,21 +273,21 @@ export default function AccountsPage() {
           </div>
 
           {(acc.billing_date || acc.due_date) && (
-            <div className="mt-3 flex items-center justify-between text-[10px] text-[#8d9590] bg-[#1a2026] px-2.5 py-1 rounded-lg border border-[#27313a]">
+            <div className="mt-3 flex items-center justify-between text-[10px] text-[#64748b] bg-[#f6f9f7] px-2.5 py-1 rounded-lg border border-[#e4ebe7]">
               {acc.billing_date ? (
-                <span>Bill: <b className="text-[#f4f6f2] font-medium">{getOrdinal(acc.billing_date)}</b></span>
+                <span>Bill: <b className="text-[#111827] font-medium">{getOrdinal(acc.billing_date)}</b></span>
               ) : <span />}
               {acc.due_date && (
-                <span>Due: <b className="text-[#ffb43b] font-medium">{getOrdinal(acc.due_date)}</b></span>
+                <span>Due: <b className="text-[#d97706] font-medium">{getOrdinal(acc.due_date)}</b></span>
               )}
             </div>
           )}
 
-          <div className="mt-4 pt-3 border-t border-[#22282d] flex items-center justify-between text-xs">
-            <span className="text-[#8d9590] text-[11px]">
-              Available: <b className="text-[#d7ddd8] font-medium">{formatCurrency(available)}</b>
+          <div className="mt-4 pt-3 border-t border-[#eef2ef] flex items-center justify-between text-xs">
+            <span className="text-[#64748b] text-[11px]">
+              Available: <b className="text-[#334155] font-medium">{formatCurrency(available)}</b>
             </span>
-            <span className="text-[#8d9590] group-hover:text-[#f2a51a] transition-colors flex items-center gap-1 font-medium">
+            <span className="text-[#64748b] group-hover:text-[#d97706] transition-colors flex items-center gap-1 font-medium">
               Pay Bill <ArrowRight className="w-3.5 h-3.5" />
             </span>
           </div>
@@ -306,7 +297,6 @@ export default function AccountsPage() {
   };
 
   const renderInvestmentCard = (acc: Account) => {
-    const logo = getAccountLogo(acc.name);
     const sip = recurring.find(r => r.to_account_id === acc.id && r.is_active && r.type === 'investment');
 
     return (
@@ -318,18 +308,18 @@ export default function AccountsPage() {
         recurring={recurring} 
         onSuccess={() => { mutate('/accounts'); mutate('/finance/summary'); mutate('/recurring'); }}
       >
-        <div className="group bg-[#15191d] hover:bg-[#1a2025] border border-[#262c31] hover:border-[#38434c] rounded-xl p-4 transition-all duration-200 cursor-pointer flex flex-col justify-between shadow-sm hover:shadow-md overflow-hidden">
+        <div className="group bg-white hover:bg-[#f6f9f7] border border-[#e4ebe7] hover:border-[#cbd5e1] rounded-xl p-4 transition-all duration-200 cursor-pointer flex flex-col justify-between shadow-sm hover:shadow-md overflow-hidden">
           <div className="flex items-start justify-between gap-2.5">
             <div className="flex items-start gap-3 flex-1 min-w-0">
-              <div className={`w-10 h-10 rounded-xl flex items-center justify-center p-1.5 shrink-0 ${logo ? 'bg-white' : 'bg-[#1e2638] text-[#3985f5] border border-[#2b3a56]'}`}>
-                {logo ? <img src={logo} alt="" className="w-full h-full object-contain" /> : <TrendingUp className="w-5 h-5" />}
+              <div className="w-10 h-10 rounded-xl flex items-center justify-center p-1.5 shrink-0 bg-[#f3edfe] border border-[#ddd0fb]">
+                <img src="/icons_3d/invested.png" alt="" className="w-full h-full object-contain" />
               </div>
               <div className="min-w-0 flex-1">
-                <h4 className="font-normal text-sm text-[#f1f4f1] group-hover:text-white leading-snug break-words" title={acc.name}>{acc.name}</h4>
-                <p className="text-[11px] text-[#8d9590] mt-0.5">{acc.asset_subclass || acc.asset_class || 'Investment'}</p>
+                <h4 className="font-normal text-sm text-[#111827] group-hover:text-[#109958] leading-snug break-words" title={acc.name}>{acc.name}</h4>
+                <p className="text-[11px] text-[#64748b] mt-0.5">{acc.asset_subclass || acc.asset_class || 'Investment'}</p>
               </div>
             </div>
-            <span className="text-[10px] font-medium px-2 py-0.5 rounded-full bg-[#1b2433] text-[#70a7ff] border border-[#2a3852] shrink-0 whitespace-nowrap">
+            <span className="text-[10px] font-medium px-2 py-0.5 rounded-full bg-[#ebf3fe] text-[#2563eb] border border-[#cfe0fb] shrink-0 whitespace-nowrap">
               {acc.asset_subclass || 'Growth'}
             </span>
           </div>
@@ -337,28 +327,28 @@ export default function AccountsPage() {
           {/* Special metadata: FD or SIP */}
           <div className="mt-3 flex flex-wrap gap-1.5">
             {acc.asset_subclass === 'FD' && acc.interest_rate && (
-              <span className="text-[10px] bg-[#1d2d24] text-[#12b76a] border border-[#2b4435] px-2 py-0.5 rounded-md font-medium">
+              <span className="text-[10px] bg-[#e2f5eb] text-[#12b76a] border border-[#c5ebd7] px-2 py-0.5 rounded-md font-medium">
                 {acc.interest_rate}% p.a. Return
               </span>
             )}
             {acc.asset_subclass === 'FD' && acc.maturity_date && (
-              <span className="text-[10px] bg-[#22282d] text-[#a0a8a3] border border-[#2e373e] px-2 py-0.5 rounded-md">
+              <span className="text-[10px] bg-[#f1f5f3] text-[#475569] border border-[#e2e8f0] px-2 py-0.5 rounded-md">
                 Matures {format(new Date(acc.maturity_date), 'MMM yyyy')}
               </span>
             )}
             {sip && (
-              <span className="text-[10px] bg-[#2a223a] text-[#b48dff] border border-[#403359] px-2 py-0.5 rounded-md font-medium">
+              <span className="text-[10px] bg-[#f2ecfe] text-[#7c3aed] border border-[#ddd0fb] px-2 py-0.5 rounded-md font-medium">
                 SIP: {formatCurrency(sip.amount)}/mo
               </span>
             )}
           </div>
 
-          <div className="mt-4 pt-3 border-t border-[#22282d] flex items-end justify-between">
+          <div className="mt-4 pt-3 border-t border-[#eef2ef] flex items-end justify-between">
             <div>
-              <span className="text-[10px] text-[#8d9590] block uppercase tracking-wider font-semibold">Holding Value</span>
-              <span className="text-xl font-bold text-[#70a7ff] tracking-tight">{formatCurrency(acc.balance)}</span>
+              <span className="text-[10px] text-[#64748b] block uppercase tracking-wider font-semibold">Holding Value</span>
+              <span className="text-xl font-bold text-[#2563eb] tracking-tight">{formatCurrency(acc.balance)}</span>
             </div>
-            <span className="text-xs text-[#8d9590] group-hover:text-[#70a7ff] transition-colors flex items-center gap-1 font-medium">
+            <span className="text-xs text-[#64748b] group-hover:text-[#2563eb] transition-colors flex items-center gap-1 font-medium">
               Invest More <ArrowRight className="w-3.5 h-3.5" />
             </span>
           </div>
@@ -380,40 +370,40 @@ export default function AccountsPage() {
         recurring={recurring} 
         onSuccess={() => { mutate('/accounts'); mutate('/finance/summary'); mutate('/recurring'); }}
       >
-        <div className="group bg-[#15191d] hover:bg-[#1a2025] border border-[#262c31] hover:border-[#38434c] rounded-xl p-4 transition-all duration-200 cursor-pointer flex flex-col justify-between shadow-sm hover:shadow-md overflow-hidden">
+        <div className="group bg-white hover:bg-[#f6f9f7] border border-[#e4ebe7] hover:border-[#cbd5e1] rounded-xl p-4 transition-all duration-200 cursor-pointer flex flex-col justify-between shadow-sm hover:shadow-md overflow-hidden">
           <div className="flex items-start justify-between gap-2.5">
             <div className="flex items-start gap-3 flex-1 min-w-0">
-              <div className="w-10 h-10 rounded-xl bg-[#2a2028] text-[#f44174] border border-[#46313f] flex items-center justify-center font-bold text-sm shrink-0">
-                {acc.name.charAt(0).toUpperCase()}
+              <div className="w-10 h-10 rounded-xl bg-[#fdeeee] border border-[#f6c5c5] flex items-center justify-center p-1.5 shrink-0">
+                <img src="/icons_3d/friends.png" alt="" className="w-full h-full object-contain" />
               </div>
               <div className="min-w-0 flex-1">
-                <h4 className="font-normal text-sm text-[#f1f4f1] group-hover:text-white leading-snug break-words">{acc.name}</h4>
-                <p className="text-[11px] text-[#8d9590] mt-0.5">Friend & Split</p>
+                <h4 className="font-normal text-sm text-[#111827] group-hover:text-[#109958] leading-snug break-words">{acc.name}</h4>
+                <p className="text-[11px] text-[#64748b] mt-0.5">Friend & Split</p>
               </div>
             </div>
             <span className={`text-[10px] font-semibold px-2 py-0.5 rounded-full border shrink-0 whitespace-nowrap ${
               isOwed 
-                ? 'bg-[#1b2a22] text-[#12b76a] border-[#294234]' 
+                ? 'bg-[#e2f5eb] text-[#12b76a] border-[#c5ebd7]' 
                 : isYouOwe 
-                ? 'bg-[#331c1e] text-[#f0444f] border-[#4a2427]' 
-                : 'bg-[#1f252a] text-[#8d9590] border-[#2d363d]'
+                ? 'bg-[#fdeeee] text-[#ef4444] border-[#f6c5c5]' 
+                : 'bg-[#f1f5f3] text-[#64748b] border-[#e2e8f0]'
             }`}>
               {isOwed ? 'Owed to you' : isYouOwe ? 'You owe' : 'Settled'}
             </span>
           </div>
 
-          <div className="mt-5 pt-3 border-t border-[#22282d] flex items-end justify-between">
+          <div className="mt-5 pt-3 border-t border-[#eef2ef] flex items-end justify-between">
             <div>
-              <span className="text-[10px] text-[#8d9590] block uppercase tracking-wider font-semibold">
+              <span className="text-[10px] text-[#64748b] block uppercase tracking-wider font-semibold">
                 {isOwed ? 'To Receive' : isYouOwe ? 'To Pay' : 'Balance'}
               </span>
               <span className={`text-xl font-bold tracking-tight ${
-                isOwed ? 'text-[#12b76a]' : isYouOwe ? 'text-[#f0444f]' : 'text-[#8d9590]'
+                isOwed ? 'text-[#12b76a]' : isYouOwe ? 'text-[#f0444f]' : 'text-[#64748b]'
               }`}>
                 {formatCurrency(Math.abs(acc.balance))}
               </span>
             </div>
-            <span className="text-xs text-[#8d9590] group-hover:text-[#f44174] transition-colors flex items-center gap-1 font-medium">
+            <span className="text-xs text-[#64748b] group-hover:text-[#f44174] transition-colors flex items-center gap-1 font-medium">
               Settle <ArrowRight className="w-3.5 h-3.5" />
             </span>
           </div>
@@ -439,42 +429,42 @@ export default function AccountsPage() {
         recurring={recurring} 
         onSuccess={() => { mutate('/accounts'); mutate('/finance/summary'); mutate('/recurring'); }}
       >
-        <div className="group bg-[#15191d] hover:bg-[#1a2025] border border-[#262c31] hover:border-[#38434c] rounded-xl p-4 transition-all duration-200 cursor-pointer flex flex-col justify-between shadow-sm hover:shadow-md overflow-hidden">
+        <div className="group bg-white hover:bg-[#f6f9f7] border border-[#e4ebe7] hover:border-[#cbd5e1] rounded-xl p-4 transition-all duration-200 cursor-pointer flex flex-col justify-between shadow-sm hover:shadow-md overflow-hidden">
           <div className="flex items-start justify-between gap-2.5">
             <div className="flex items-start gap-3 flex-1 min-w-0">
-              <div className="w-10 h-10 rounded-xl bg-[#262038] text-[#a855f7] border border-[#3e3258] flex items-center justify-center shrink-0">
-                <Building2 className="w-5 h-5" />
+              <div className="w-10 h-10 rounded-xl bg-[#f3edfe] border border-[#ddd0fb] flex items-center justify-center p-1.5 shrink-0">
+                <img src="/icons_3d/company.png" alt="" className="w-full h-full object-contain" />
               </div>
               <div className="min-w-0 flex-1">
-                <h4 className="font-normal text-sm text-[#f1f4f1] group-hover:text-white leading-snug break-words">{acc.name}</h4>
-                <p className="text-[11px] text-[#8d9590] mt-0.5">Employer / Client</p>
+                <h4 className="font-normal text-sm text-[#111827] group-hover:text-[#109958] leading-snug break-words">{acc.name}</h4>
+                <p className="text-[11px] text-[#64748b] mt-0.5">Employer / Client</p>
               </div>
             </div>
             {acc.salary_amount ? (
-              <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-[#251e36] text-[#c084fc] border border-[#3e2e5b] shrink-0 whitespace-nowrap">
+              <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-[#f2ecfe] text-[#7c3aed] border border-[#ddd0fb] shrink-0 whitespace-nowrap">
                 Monthly Salary
               </span>
             ) : null}
           </div>
 
-          <div className="mt-4 grid grid-cols-2 gap-2 bg-[#1b2024] p-2.5 rounded-lg border border-[#272e35]">
+          <div className="mt-4 grid grid-cols-2 gap-2 bg-[#f6f9f7] p-2.5 rounded-lg border border-[#e4ebe7]">
             <div>
-              <span className="text-[10px] text-[#8d9590] block">Expected Salary</span>
-              <span className="text-sm font-bold text-[#f1f4f1]">
+              <span className="text-[10px] text-[#64748b] block">Expected Salary</span>
+              <span className="text-sm font-bold text-[#111827]">
                 {acc.salary_amount ? `${formatCurrency(acc.salary_amount)}/mo` : 'Variable'}
               </span>
             </div>
             <div>
-              <span className="text-[10px] text-[#8d9590] block">Total Received</span>
-              <span className={`text-sm font-bold ${totalReceived > 0 ? 'text-[#12b76a]' : 'text-[#8d9590]'}`}>
+              <span className="text-[10px] text-[#64748b] block">Total Received</span>
+              <span className={`text-sm font-bold ${totalReceived > 0 ? 'text-[#12b76a]' : 'text-[#64748b]'}`}>
                 {totalReceived > 0 ? `+${formatCurrency(totalReceived)}` : '₹0.00'}
               </span>
             </div>
           </div>
 
-          <div className="mt-4 pt-3 border-t border-[#22282d] flex items-center justify-between text-xs">
-            <span className="text-[#8d9590] text-[11px]">Active Income Source</span>
-            <span className="text-[#8d9590] group-hover:text-[#a855f7] transition-colors flex items-center gap-1 font-medium">
+          <div className="mt-4 pt-3 border-t border-[#eef2ef] flex items-center justify-between text-xs">
+            <span className="text-[#64748b] text-[11px]">Active Income Source</span>
+            <span className="text-[#64748b] group-hover:text-[#a855f7] transition-colors flex items-center gap-1 font-medium">
               Manage <ArrowRight className="w-3.5 h-3.5" />
             </span>
           </div>
@@ -485,12 +475,12 @@ export default function AccountsPage() {
 
   /* ---------------- EMPTY STATE ---------------- */
   const renderEmptyState = (categoryName: string, type: string) => (
-    <div className="py-16 text-center border border-dashed border-[#2b333a] rounded-2xl bg-[#14181c]/50 p-8 flex flex-col items-center justify-center">
-      <div className="w-12 h-12 rounded-full bg-[#1e252b] border border-[#2d373f] flex items-center justify-center text-[#8d9590] mb-3">
-        <Wallet className="w-6 h-6" />
+    <div className="py-16 text-center border border-dashed border-[#cbd5e1] rounded-2xl bg-white/70 p-8 flex flex-col items-center justify-center">
+      <div className="w-12 h-12 rounded-full bg-[#fef5e7] border border-[#faddb5] flex items-center justify-center p-2.5 mb-3">
+        <img src="/icons_3d/owed.png" alt="" className="w-full h-full object-contain" />
       </div>
-      <h3 className="text-base font-semibold text-[#f4f6f2] mb-1">No {categoryName} found</h3>
-      <p className="text-xs text-[#8d9590] max-w-sm mb-4">
+      <h3 className="text-base font-semibold text-[#111827] mb-1">No {categoryName} found</h3>
+      <p className="text-xs text-[#64748b] max-w-sm mb-4">
         {searchQuery ? `No results match your search "${searchQuery}".` : `You haven't added any ${categoryName.toLowerCase()} yet.`}
       </p>
       {searchQuery ? (
@@ -517,25 +507,25 @@ export default function AccountsPage() {
     <div className="space-y-4 sm:space-y-6 pb-2 sm:pb-4 w-full">
       
       {/* 1. TOP HEADER & PRIMARY ACTIONS */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 sm:gap-5 pb-3.5 sm:pb-5 border-b border-[#1f262b]">
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 sm:gap-5 pb-3.5 sm:pb-5 border-b border-[#e4ebe7]">
         {/* Left: Branding, Title & Context */}
         <div className="flex items-start sm:items-center gap-3 sm:gap-4">
-          <div className="w-10 h-10 sm:w-12 sm:h-12 rounded-xl sm:rounded-2xl bg-gradient-to-br from-[#1a2127] to-[#12161a] border border-[#2a343d] flex items-center justify-center text-[#b7ff45] shadow-[0_0_20px_rgba(183,255,69,0.08)] shrink-0">
-            <Wallet className="w-5 h-5 sm:w-6 sm:h-6" />
+          <div className="w-10 h-10 sm:w-12 sm:h-12 rounded-xl sm:rounded-2xl bg-[#fef5e7] border border-[#faddb5] flex items-center justify-center p-2 shadow-xs shrink-0">
+            <img src="/icons_3d/owed.png" alt="Accounts" className="w-full h-full object-contain" />
           </div>
           <div>
             <div className="flex items-center gap-2 mb-0.5 sm:mb-1">
-              <span className="text-[10px] font-semibold uppercase tracking-wider text-[#8d9590]">Portfolio & Assets</span>
-              <span className="text-[#36413a]">•</span>
-              <span className="inline-flex items-center gap-1.5 text-[11px] font-medium text-[#b7ff45] bg-[#17241b] border border-[#263c26] px-2 py-0.5 rounded-full">
-                <span className="w-1.5 h-1.5 rounded-full bg-[#b7ff45] animate-pulse" />
+              <span className="text-[10px] font-semibold uppercase tracking-wider text-[#64748b]">Portfolio & Assets</span>
+              <span className="text-[#cbd5e1]">•</span>
+              <span className="inline-flex items-center gap-1.5 text-[11px] font-medium text-[#109958] bg-[#e2f5eb] border border-[#c5ebd7] px-2 py-0.5 rounded-full">
+                <span className="w-1.5 h-1.5 rounded-full bg-[#109958] animate-pulse" />
                 {accounts.length} Active Accounts
               </span>
             </div>
-            <h1 className="text-xl sm:text-2xl md:text-3xl font-extrabold tracking-tight text-[#f4f6f2]">
+            <h1 className="text-xl sm:text-2xl md:text-3xl font-extrabold tracking-tight text-[#111827]">
               Accounts
             </h1>
-            <p className="text-xs sm:text-sm text-[#8d9590] mt-0.5 max-w-xl leading-relaxed">
+            <p className="text-xs sm:text-sm text-[#64748b] mt-0.5 max-w-xl leading-relaxed">
               Manage bank balances, credit lines, investment holdings, split settlements, and employers.
             </p>
           </div>
@@ -545,26 +535,26 @@ export default function AccountsPage() {
         <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 sm:gap-3 w-full md:w-auto pt-1 md:pt-0">
           {/* Instant Search Bar */}
           <div className="relative group w-full sm:w-auto">
-            <Search className="w-4 h-4 text-[#8d9590] group-focus-within:text-[#b7ff45] absolute left-3.5 top-1/2 -translate-y-1/2 transition-colors pointer-events-none" />
+            <Search className="w-4 h-4 text-[#64748b] group-focus-within:text-[#109958] absolute left-3.5 top-1/2 -translate-y-1/2 transition-colors pointer-events-none" />
             <input 
               ref={searchInputRef}
               type="text" 
               placeholder="Search accounts..." 
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              className="h-9.5 sm:h-10 w-full sm:w-[240px] md:w-[280px] pl-10 pr-14 bg-[#14181c] border border-[#273037] hover:border-[#38444e] focus:border-[#b7ff45]/70 focus:ring-2 focus:ring-[#b7ff45]/15 rounded-xl text-xs sm:text-sm text-[#f4f6f2] placeholder-[#6e7671] outline-none transition-all shadow-inner"
+              className="h-9.5 sm:h-10 w-full sm:w-[240px] md:w-[280px] pl-10 pr-14 bg-white border border-[#e4ebe7] hover:border-[#cbd5e1] focus:border-[#109958] focus:ring-2 focus:ring-[#109958]/15 rounded-xl text-xs sm:text-sm text-[#111827] placeholder-[#94a3b8] outline-none transition-all shadow-inner"
             />
             <div className="absolute right-3 top-1/2 -translate-y-1/2 flex items-center gap-1">
               {searchQuery ? (
                 <button 
                   onClick={() => setSearchQuery("")} 
-                  className="text-[#8d9590] hover:text-[#f4f6f2] p-1 rounded-md transition-colors cursor-pointer"
+                  className="text-[#64748b] hover:text-[#111827] p-1 rounded-md transition-colors cursor-pointer"
                   aria-label="Clear search"
                 >
                   <X className="w-3.5 h-3.5" />
                 </button>
               ) : (
-                <kbd className="hidden sm:inline-flex items-center px-1.5 py-0.5 text-[10px] font-mono text-[#717874] bg-[#1a2026] rounded border border-[#2a333c] select-none pointer-events-none">
+                <kbd className="hidden sm:inline-flex items-center px-1.5 py-0.5 text-[10px] font-mono text-[#64748b] bg-[#f6f9f7] rounded border border-[#e2e8f0] select-none pointer-events-none">
                   ⌘K
                 </kbd>
               )}
@@ -583,7 +573,7 @@ export default function AccountsPage() {
             }} 
             accounts={accounts}
           >
-            <Button className="primary !bg-[#b7ff45] hover:!bg-[#c8ff5e] !text-[#10130f] !border-[#b7ff45] h-9.5 sm:h-10 px-4 rounded-xl font-bold !text-[13px] sm:!text-[15px] border-0 shadow-[0_2px_14px_rgba(183,255,69,0.3)] hover:shadow-[0_4px_22px_rgba(183,255,69,0.45)] active:scale-[0.98] transition-all flex items-center justify-center gap-2 cursor-pointer w-full sm:w-auto">
+            <Button className="primary !bg-[#109958] hover:!bg-[#0d854b] !text-white !border-[#109958] h-9.5 sm:h-10 px-4 rounded-xl font-bold !text-[13px] sm:!text-[15px] border-0 shadow-xs hover:shadow-sm active:scale-[0.98] transition-all flex items-center justify-center gap-2 cursor-pointer w-full sm:w-auto">
               <Plus className="w-4.5 h-4.5 stroke-[2.5]" />
               <span className="font-bold tracking-tight">Add Account</span>
             </Button>
@@ -592,9 +582,8 @@ export default function AccountsPage() {
       </div>
 
       {/* 2. CATEGORY TABS STRIP */}
-      <div className="flex items-center gap-1.5 overflow-x-auto scrollbar-none py-1 border-b border-[#1f262b] pb-3">
+      <div className="flex items-center gap-1.5 overflow-x-auto scrollbar-none py-1 border-b border-[#e4ebe7] pb-3">
         {tabs.map((tab) => {
-          const Icon = tab.icon;
           const isActive = activeTab === tab.id;
           return (
             <button
@@ -602,14 +591,14 @@ export default function AccountsPage() {
               onClick={() => setActiveTab(tab.id)}
               className={`flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-medium transition-all shrink-0 cursor-pointer ${
                 isActive 
-                  ? 'bg-[#1e2820] text-[#b7ff45] border border-[#2f432d] shadow-sm font-semibold' 
-                  : 'text-[#8d9590] hover:text-[#e2e7e3] hover:bg-[#15191d] border border-transparent'
+                  ? 'bg-[#e2f5eb] text-[#109958] border border-[#c5ebd7] shadow-sm font-semibold' 
+                  : 'text-[#64748b] hover:text-[#111827] hover:bg-white border border-transparent'
               }`}
             >
-              <Icon className={`w-3.5 h-3.5 ${isActive ? 'text-[#b7ff45]' : 'text-[#8d9590]'}`} />
+              <img src={tab.iconSrc} alt="" className="w-4 h-4 object-contain" />
               <span>{tab.label}</span>
               <span className={`text-[10px] px-1.5 py-0.5 rounded-full font-semibold ${
-                isActive ? 'bg-[#2b3a2a] text-[#b7ff45]' : 'bg-[#1a2024] text-[#717874]'
+                isActive ? 'bg-[#c5ebd7] text-[#109958]' : 'bg-[#e2e8f0] text-[#64748b]'
               }`}>
                 {tab.count}
               </span>
@@ -620,14 +609,14 @@ export default function AccountsPage() {
 
       {/* SEARCH ACTIVE FEEDBACK */}
       {searchQuery && (
-        <div className="flex items-center justify-between px-3.5 py-2 rounded-xl bg-[#14181c] border border-[#262e35] text-xs">
-          <div className="flex items-center gap-2 text-[#8d9590]">
-            <Search className="w-3.5 h-3.5 text-[#b7ff45]" />
-            <span>Filtering accounts by &ldquo;<span className="text-[#f4f6f2] font-semibold">{searchQuery}</span>&rdquo;</span>
+        <div className="flex items-center justify-between px-3.5 py-2 rounded-xl bg-white border border-[#e4ebe7] text-xs">
+          <div className="flex items-center gap-2 text-[#64748b]">
+            <Search className="w-3.5 h-3.5 text-[#109958]" />
+            <span>Filtering accounts by &ldquo;<span className="text-[#111827] font-semibold">{searchQuery}</span>&rdquo;</span>
           </div>
           <button 
             onClick={() => setSearchQuery("")} 
-            className="text-[#8d9590] hover:text-[#b7ff45] font-medium flex items-center gap-1 transition-colors cursor-pointer"
+            className="text-[#64748b] hover:text-[#109958] font-medium flex items-center gap-1 transition-colors cursor-pointer"
           >
             Clear filter <X className="w-3 h-3" />
           </button>
@@ -643,10 +632,10 @@ export default function AccountsPage() {
           {/* Bank Accounts Section */}
           <div>
             <div className="flex items-center gap-2 mb-3 flex-wrap">
-              <span className="p-1.5 rounded-lg bg-[#1a251e] text-[#12b76a]"><Landmark className="w-4 h-4" /></span>
-              <h3 className="font-bold text-sm text-[#f4f6f2]">Bank Accounts & Wallets</h3>
-              <span className="text-xs text-[#8d9590] font-normal">({filteredBanks.length})</span>
-              <span className="text-xs text-[#8d9590] ml-1 font-medium">• Total: {formatCurrency(totalLiquid)}</span>
+              <span className="p-1.5 rounded-lg bg-[#edf4fe] border border-[#cfe0fb]"><img src="/icons_3d/liquid.png" alt="" className="w-4 h-4 object-contain" /></span>
+              <h3 className="font-bold text-sm text-[#111827]">Bank Accounts & Wallets</h3>
+              <span className="text-xs text-[#64748b] font-normal">({filteredBanks.length})</span>
+              <span className="text-xs text-[#64748b] ml-1 font-medium">• Total: {formatCurrency(totalLiquid)}</span>
             </div>
             {filteredBanks.length === 0 ? (
               renderEmptyState("Bank Accounts", "savings")
@@ -660,16 +649,16 @@ export default function AccountsPage() {
           {/* Credit Cards & Pay Later Section */}
           <div>
             <div className="flex items-center gap-2 mb-3 flex-wrap">
-              <span className="p-1.5 rounded-lg bg-[#2a2018] text-[#f2a51a]"><CreditCard className="w-4 h-4" /></span>
-              <h3 className="font-bold text-sm text-[#f4f6f2]">Credit Cards & Pay Later</h3>
-              <span className="text-xs text-[#8d9590] font-normal">({filteredCredit.length})</span>
-              <span className="text-xs text-[#f2a51a] ml-1 font-medium">• Outstanding: {formatCurrency(totalCreditDebt)}</span>
+              <span className="p-1.5 rounded-lg bg-[#fdeeee] border border-[#f6c5c5]"><img src="/icons_3d/debt.png" alt="" className="w-4 h-4 object-contain" /></span>
+              <h3 className="font-bold text-sm text-[#111827]">Credit Cards & Pay Later</h3>
+              <span className="text-xs text-[#64748b] font-normal">({filteredCredit.length})</span>
+              <span className="text-xs text-[#d97706] ml-1 font-medium">• Outstanding: {formatCurrency(totalCreditDebt)}</span>
               {totalCreditLimit > 0 && (
                 <span className={`text-xs ml-1 font-medium ${
                   totalCreditUtilization > 70 
                     ? 'text-[#f0444f]' 
                     : totalCreditUtilization > 30 
-                    ? 'text-[#f2a51a]' 
+                    ? 'text-[#d97706]' 
                     : 'text-[#12b76a]'
                 }`}>
                   • Utilization: {totalCreditUtilization.toFixed(0)}% ({formatCurrency(totalCreditDebt)} / {formatCurrency(totalCreditLimit)})
@@ -688,10 +677,10 @@ export default function AccountsPage() {
           {/* Investments Section */}
           <div>
             <div className="flex items-center gap-2 mb-3 flex-wrap">
-              <span className="p-1.5 rounded-lg bg-[#182335] text-[#70a7ff]"><TrendingUp className="w-4 h-4" /></span>
-              <h3 className="font-bold text-sm text-[#f4f6f2]">Investments & Wealth</h3>
-              <span className="text-xs text-[#8d9590] font-normal">({filteredInvestments.length})</span>
-              <span className="text-xs text-[#70a7ff] ml-1 font-medium">• Total: {formatCurrency(totalInvested)}</span>
+              <span className="p-1.5 rounded-lg bg-[#f3edfe] border border-[#ddd0fb]"><img src="/icons_3d/invested.png" alt="" className="w-4 h-4 object-contain" /></span>
+              <h3 className="font-bold text-sm text-[#111827]">Investments & Wealth</h3>
+              <span className="text-xs text-[#64748b] font-normal">({filteredInvestments.length})</span>
+              <span className="text-xs text-[#7c3aed] ml-1 font-medium">• Total: {formatCurrency(totalInvested)}</span>
             </div>
             {filteredInvestments.length === 0 ? (
               renderEmptyState("Investments", "investment")
@@ -705,9 +694,9 @@ export default function AccountsPage() {
           {/* Friends & Split Section */}
           <div>
             <div className="flex items-center gap-2 mb-3 flex-wrap">
-              <span className="p-1.5 rounded-lg bg-[#2a1c27] text-[#f44174]"><Users className="w-4 h-4" /></span>
-              <h3 className="font-bold text-sm text-[#f4f6f2]">Friends & Split Settlements</h3>
-              <span className="text-xs text-[#8d9590] font-normal">({filteredFriends.length})</span>
+              <span className="p-1.5 rounded-lg bg-[#fdeeee] border border-[#f6c5c5]"><img src="/icons_3d/friends.png" alt="" className="w-4 h-4 object-contain" /></span>
+              <h3 className="font-bold text-sm text-[#111827]">Friends & Split Settlements</h3>
+              <span className="text-xs text-[#64748b] font-normal">({filteredFriends.length})</span>
               <span className={`text-xs ml-1 font-medium ${netFriendBalance >= 0 ? 'text-[#12b76a]' : 'text-[#f0444f]'}`}>
                 • Net: {formatCurrency(netFriendBalance)}
               </span>
@@ -724,10 +713,10 @@ export default function AccountsPage() {
           {/* Companies & Income Section */}
           <div>
             <div className="flex items-center gap-2 mb-3 flex-wrap">
-              <span className="p-1.5 rounded-lg bg-[#221a32] text-[#a855f7]"><Building2 className="w-4 h-4" /></span>
-              <h3 className="font-bold text-sm text-[#f4f6f2]">Companies & Employers</h3>
-              <span className="text-xs text-[#8d9590] font-normal">({filteredCompanies.length})</span>
-              <span className="text-xs text-[#c084fc] ml-1 font-medium">• Salary: {formatCurrency(totalExpectedSalary)}/mo</span>
+              <span className="p-1.5 rounded-lg bg-[#f3edfe] border border-[#ddd0fb]"><img src="/icons_3d/company.png" alt="" className="w-4 h-4 object-contain" /></span>
+              <h3 className="font-bold text-sm text-[#111827]">Companies & Employers</h3>
+              <span className="text-xs text-[#64748b] font-normal">({filteredCompanies.length})</span>
+              <span className="text-xs text-[#7c3aed] ml-1 font-medium">• Salary: {formatCurrency(totalExpectedSalary)}/mo</span>
             </div>
             {filteredCompanies.length === 0 ? (
               renderEmptyState("Companies", "company")
@@ -745,8 +734,8 @@ export default function AccountsPage() {
       {activeTab === "bank" && (
         <div className="space-y-4">
           <div className="flex items-center justify-between">
-            <h3 className="text-sm font-semibold text-[#f4f6f2]">All Bank Accounts & Wallets ({filteredBanks.length})</h3>
-            <span className="text-xs text-[#8d9590]">Click any account to transfer, log transaction or edit details</span>
+            <h3 className="text-sm font-semibold text-[#111827]">All Bank Accounts & Wallets ({filteredBanks.length})</h3>
+            <span className="text-xs text-[#64748b]">Click any account to transfer, log transaction or edit details</span>
           </div>
           {filteredBanks.length === 0 ? (
             renderEmptyState("Bank Accounts", "savings")
@@ -763,21 +752,21 @@ export default function AccountsPage() {
         <div className="space-y-4">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
             <div className="flex items-center gap-2 flex-wrap">
-              <h3 className="text-sm font-semibold text-[#f4f6f2]">Credit Cards & Pay Later Accounts ({filteredCredit.length})</h3>
-              <span className="text-xs text-[#f2a51a] font-medium">• Outstanding: {formatCurrency(totalCreditDebt)}</span>
+              <h3 className="text-sm font-semibold text-[#111827]">Credit Cards & Pay Later Accounts ({filteredCredit.length})</h3>
+              <span className="text-xs text-[#d97706] font-medium">• Outstanding: {formatCurrency(totalCreditDebt)}</span>
               {totalCreditLimit > 0 && (
                 <span className={`text-xs font-medium ${
                   totalCreditUtilization > 70 
                     ? 'text-[#f0444f]' 
                     : totalCreditUtilization > 30 
-                    ? 'text-[#f2a51a]' 
+                    ? 'text-[#d97706]' 
                     : 'text-[#12b76a]'
                 }`}>
                   • Utilization: {totalCreditUtilization.toFixed(0)}% ({formatCurrency(totalCreditDebt)} / {formatCurrency(totalCreditLimit)})
                 </span>
               )}
             </div>
-            <span className="text-xs text-[#8d9590]">Keep utilization under 30% for healthy credit scoring</span>
+            <span className="text-xs text-[#64748b]">Keep utilization under 30% for healthy credit scoring</span>
           </div>
           {filteredCredit.length === 0 ? (
             renderEmptyState("Credit Cards", "loan")
@@ -806,15 +795,15 @@ export default function AccountsPage() {
                   onClick={() => setInvestmentFilter(f.id)}
                   className={`text-xs px-2.5 py-1 rounded-lg transition-colors font-medium ${
                     investmentFilter === f.id 
-                      ? 'bg-[#242f40] text-[#70a7ff] border border-[#3b4c66]' 
-                      : 'bg-[#15191d] text-[#8d9590] hover:text-[#d0d6d2] border border-[#23292e]'
+                      ? 'bg-[#242f40] text-[#2563eb] border border-[#3b4c66]' 
+                      : 'bg-white text-[#64748b] hover:text-[#d0d6d2] border border-[#23292e]'
                   }`}
                 >
                   {f.label}
                 </button>
               ))}
             </div>
-            <span className="text-xs text-[#8d9590]">{filteredInvestments.length} holdings listed</span>
+            <span className="text-xs text-[#64748b]">{filteredInvestments.length} holdings listed</span>
           </div>
 
           {filteredInvestments.length === 0 ? (
@@ -844,14 +833,14 @@ export default function AccountsPage() {
                   className={`text-xs px-2.5 py-1 rounded-lg transition-colors font-medium ${
                     friendFilter === f.id 
                       ? 'bg-[#31202c] text-[#f44174] border border-[#523348]' 
-                      : 'bg-[#15191d] text-[#8d9590] hover:text-[#d0d6d2] border border-[#23292e]'
+                      : 'bg-white text-[#64748b] hover:text-[#d0d6d2] border border-[#23292e]'
                   }`}
                 >
                   {f.label}
                 </button>
               ))}
             </div>
-            <span className="text-xs text-[#8d9590]">{filteredFriends.length} contacts</span>
+            <span className="text-xs text-[#64748b]">{filteredFriends.length} contacts</span>
           </div>
 
           {filteredFriends.length === 0 ? (
@@ -868,8 +857,8 @@ export default function AccountsPage() {
       {activeTab === "company" && (
         <div className="space-y-4">
           <div className="flex items-center justify-between">
-            <h3 className="text-sm font-semibold text-[#f4f6f2]">Employers & Salary Accounts ({filteredCompanies.length})</h3>
-            <span className="text-xs text-[#8d9590]">Tracks salary income receipts and monthly compensation</span>
+            <h3 className="text-sm font-semibold text-[#111827]">Employers & Salary Accounts ({filteredCompanies.length})</h3>
+            <span className="text-xs text-[#64748b]">Tracks salary income receipts and monthly compensation</span>
           </div>
           {filteredCompanies.length === 0 ? (
             renderEmptyState("Companies", "company")

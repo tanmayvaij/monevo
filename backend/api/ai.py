@@ -96,13 +96,6 @@ def add_transaction_tool(db: Session, user_id: int, amount: float, type: str, ca
         account_id=account_id
     )
     
-    if first_account:
-        # Update account balance
-        if type == "income":
-            first_account.balance += amount
-        elif type == "expense":
-            first_account.balance -= amount
-            
     db.add(tx)
     db.commit()
     db.refresh(tx)
@@ -136,11 +129,15 @@ def chat_with_assistant(request: ChatRequest, db: Session = Depends(database.get
         db.refresh(new_session)
         session_id = new_session.id
     else:
-        session = db.query(models.ChatSession).filter(models.ChatSession.id == session_id).first()
-        if session:
-            from datetime import datetime, timezone
-            session.updated_at = datetime.now(timezone.utc)
-            db.commit()
+        session = db.query(models.ChatSession).filter(
+            models.ChatSession.id == session_id,
+            models.ChatSession.user_id == current_user.id
+        ).first()
+        if not session:
+            raise HTTPException(status_code=404, detail="Chat session not found")
+        from datetime import datetime, timezone
+        session.updated_at = datetime.now(timezone.utc)
+        db.commit()
 
     if request.messages and request.messages[-1].role == "user":
         user_msg = models.ChatMessage(
@@ -259,45 +256,47 @@ def chat_with_assistant(request: ChatRequest, db: Session = Depends(database.get
             db.commit()
             return {"role": "assistant", "content": text, "session_id": session_id}
 
-        # Handle Function Calling
-        fc = response.function_calls[0]
-        if fc.name == "get_net_worth":
-            result = get_net_worth(db, current_user)
-        elif fc.name == "get_recent_transactions":
-            limit = int(fc.args.get("limit", 5)) if fc.args else 5
-            result = get_recent_transactions(db, current_user.id, limit)
-        elif fc.name == "add_task":
-            title = fc.args.get("title")
-            desc = fc.args.get("description")
-            due = fc.args.get("due_date")
-            result = add_task(db, current_user.id, title, desc, due)
-        elif fc.name == "get_pending_tasks":
-            result = get_pending_tasks(db, current_user.id)
-        elif fc.name == "send_email":
-            to_email = fc.args.get("to_email")
-            subject = fc.args.get("subject")
-            body = fc.args.get("body")
-            result = send_email_tool(db, current_user.id, to_email, subject, body)
-        elif fc.name == "add_transaction":
-            amount = fc.args.get("amount")
-            type_val = fc.args.get("type")
-            category = fc.args.get("category")
-            desc = fc.args.get("description")
-            result = add_transaction_tool(db, current_user.id, amount, type_val, category, desc)
-        else:
-            result = {"error": "Unknown function"}
-
-        # Send the result back to Gemini to get the next step or final text
+        # Handle Function Calling (support multiple tool calls in a single turn)
         contents.append(response.candidates[0].content)
+        function_response_parts = []
+        for fc in response.function_calls:
+            if fc.name == "get_net_worth":
+                result = get_net_worth(db, current_user)
+            elif fc.name == "get_recent_transactions":
+                limit = int(fc.args.get("limit", 5)) if fc.args else 5
+                result = get_recent_transactions(db, current_user.id, limit)
+            elif fc.name == "add_task":
+                title = fc.args.get("title")
+                desc = fc.args.get("description")
+                due = fc.args.get("due_date")
+                result = add_task(db, current_user.id, title, desc, due)
+            elif fc.name == "get_pending_tasks":
+                result = get_pending_tasks(db, current_user.id)
+            elif fc.name == "send_email":
+                to_email = fc.args.get("to_email")
+                subject = fc.args.get("subject")
+                body = fc.args.get("body")
+                result = send_email_tool(db, current_user.id, to_email, subject, body)
+            elif fc.name == "add_transaction":
+                amount = fc.args.get("amount")
+                type_val = fc.args.get("type")
+                category = fc.args.get("category")
+                desc = fc.args.get("description")
+                result = add_transaction_tool(db, current_user.id, amount, type_val, category, desc)
+            else:
+                result = {"error": "Unknown function"}
+
+            function_response_parts.append(
+                types.Part.from_function_response(
+                    name=fc.name,
+                    response={"result": result}
+                )
+            )
+
         contents.append(
             types.Content(
-                role="user", 
-                parts=[
-                    types.Part.from_function_response(
-                        name=fc.name,
-                        response={"result": result}
-                    )
-                ]
+                role="user",
+                parts=function_response_parts
             )
         )
         

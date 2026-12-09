@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useRef, useEffect } from "react";
+import { useState, useRef, useEffect, useCallback } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 
@@ -20,48 +20,62 @@ type Session = {
   updated_at: string;
 };
 
+const WELCOME_MESSAGE: Message = {
+  role: "assistant",
+  content: "Hi there! I'm VittOS AI, your personal financial assistant. How can I help you today?",
+};
+
 export default function AssistantPage() {
   const [sessions, setSessions] = useState<Session[]>([]);
   const [currentSessionId, setCurrentSessionId] = useState<number | null>(null);
   const [isSidebarOpen, setIsSidebarOpen] = useState(true);
-  const [messages, setMessages] = useState<Message[]>([]);
+  const [messages, setMessages] = useState<Message[]>([WELCOME_MESSAGE]);
   const [input, setInput] = useState("");
   const [isLoading, setIsLoading] = useState(false);
   const scrollRef = useRef<HTMLDivElement>(null);
 
-  useEffect(() => {
-    fetchSessions();
-  }, []);
-
-  const fetchSessions = async () => {
+  const fetchSessions = useCallback(async () => {
     try {
       const response = await api.get("/chat/sessions");
       setSessions(response.data);
     } catch (error) {
       console.error("Failed to fetch sessions:", error);
     }
-  };
+  }, []);
 
   useEffect(() => {
-    if (currentSessionId) {
-      fetchHistory(currentSessionId);
-    } else {
-      setMessages([{ role: "assistant", content: "Hi there! I'm VittOS AI, your personal financial assistant. How can I help you today?" }]);
-    }
-  }, [currentSessionId]);
+    let active = true;
+    api.get("/chat/sessions")
+      .then((response) => {
+        if (active) setSessions(response.data);
+      })
+      .catch((error) => {
+        console.error("Failed to fetch sessions:", error);
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
 
-  const fetchHistory = async (id: number) => {
-    try {
-      const response = await api.get(`/chat/sessions/${id}/messages`);
-      if (response.data && response.data.length > 0) {
-        setMessages(response.data);
-      } else {
-        setMessages([{ role: "assistant", content: "Hi there! I'm VittOS AI, your personal financial assistant. How can I help you today?" }]);
-      }
-    } catch (error) {
-      console.error("Failed to fetch chat history:", error);
-    }
-  };
+  useEffect(() => {
+    if (!currentSessionId) return;
+    let active = true;
+    api.get(`/chat/sessions/${currentSessionId}/messages`)
+      .then((response) => {
+        if (!active) return;
+        if (response.data && response.data.length > 0) {
+          setMessages(response.data);
+        } else {
+          setMessages([WELCOME_MESSAGE]);
+        }
+      })
+      .catch((error) => {
+        console.error("Failed to fetch chat history:", error);
+      });
+    return () => {
+      active = false;
+    };
+  }, [currentSessionId]);
 
   useEffect(() => {
     if (scrollRef.current) {
@@ -109,7 +123,7 @@ export default function AssistantPage() {
       {/* Sidebar */}
       <div className={`${isSidebarOpen ? 'w-64 border-r' : 'w-0 border-r-0'} bg-muted/20 flex-col hidden md:flex transition-all duration-300 overflow-hidden shrink-0 whitespace-nowrap`}>
         <div className="p-4 border-b">
-          <Button onClick={() => setCurrentSessionId(null)} className="w-full justify-start gap-2" variant="outline">
+          <Button onClick={() => { setCurrentSessionId(null); setMessages([WELCOME_MESSAGE]); }} className="w-full justify-start gap-2" variant="outline">
             <Plus className="w-4 h-4" />
             New Chat
           </Button>

@@ -246,24 +246,24 @@ export function PayCreditBillDialog({
         <form onSubmit={handleSubmit} className={inline ? "space-y-4" : "space-y-4 pt-4"}>
           {/* Billing cycle & due date info summary */}
           {billingCycleInfo && (
-            <div className="bg-[#14191d] border border-[#262f36] rounded-xl p-3 text-xs space-y-2">
-              <div className="flex items-center justify-between text-[#8d9590]">
+            <div className="bg-[#f8faf9] border border-[#e4ebe7] rounded-xl p-3 text-xs space-y-2">
+              <div className="flex items-center justify-between text-[#64748b]">
                 <span className="flex items-center gap-1.5">
-                  <Calendar className="w-3.5 h-3.5 text-[#8d9590]" />
+                  <Calendar className="w-3.5 h-3.5 text-[#64748b]" />
                   Active Cycle
                 </span>
-                <span className="text-[#f4f6f2] font-medium">
+                <span className="text-[#111827] font-medium">
                   {format(billingCycleInfo.currentCycleStartDate, 'd MMM')} – {format(billingCycleInfo.nextBillDate, 'd MMM yyyy')}
                 </span>
               </div>
-              <div className="flex items-center justify-between text-[#8d9590]">
+              <div className="flex items-center justify-between text-[#64748b]">
                 <span>Payment Due Date</span>
-                <span className="text-[#ffb43b] font-medium">
+                <span className="text-[#d97706] font-medium">
                   {format(billingCycleInfo.unpaidStatementBalance > 0 ? billingCycleInfo.lastBillDueDate : billingCycleInfo.nextBillDueDate, 'd MMM yyyy')}
                 </span>
               </div>
-              <div className="flex items-center justify-between pt-1.5 border-t border-[#20272d]">
-                <span className="text-[#8d9590]">
+              <div className="flex items-center justify-between pt-1.5 border-t border-[#e4ebe7]">
+                <span className="text-[#64748b]">
                   {billingCycleInfo.unpaidStatementBalance > 0 ? "Billed Amount Due" : "Last Statement Status"}
                 </span>
                 {billingCycleInfo.unpaidStatementBalance > 0 ? (
@@ -310,15 +310,15 @@ export function PayCreditBillDialog({
               {/* Option 1: Statement Bill (if unpaid statement bill exists) */}
               {billingCycleInfo && billingCycleInfo.unpaidStatementBalance > 0 && (
                 <div className={`flex items-start space-x-2.5 p-2.5 rounded-xl border transition-all ${
-                  effectiveMode === "statement" ? "bg-[#1f262d] border-[#f2a51a]/40" : "bg-[#14191d] border-[#262f36]"
+                  effectiveMode === "statement" ? "bg-[#e2f5eb]/60 border-[#f2a51a]/40" : "bg-[#f8faf9] border-[#e4ebe7]"
                 }`}>
                   <RadioGroupItem value="statement" id="r-statement" className="mt-0.5" />
                   <Label htmlFor="r-statement" className="font-normal cursor-pointer flex-1">
                     <div className="flex items-center justify-between">
-                      <span className="font-semibold text-white">Statement Bill</span>
-                      <span className="font-bold text-[#f2a51a]">{formatCurrency(billingCycleInfo.unpaidStatementBalance)}</span>
+                      <span className="font-semibold text-foreground">Statement Bill</span>
+                      <span className="font-bold text-[#d97706]">{formatCurrency(billingCycleInfo.unpaidStatementBalance)}</span>
                     </div>
-                    <p className="text-[11px] text-[#8d9590] mt-0.5">
+                    <p className="text-[11px] text-[#64748b] mt-0.5">
                       Billed on {format(billingCycleInfo.lastBillDate, 'd MMM')} • Due by {format(billingCycleInfo.lastBillDueDate, 'd MMM yyyy')}
                     </p>
                   </Label>
@@ -327,20 +327,20 @@ export function PayCreditBillDialog({
 
               {/* Option 2: Full / Current Cycle Outstanding */}
               <div className={`flex items-start space-x-2.5 p-2.5 rounded-xl border transition-all ${
-                effectiveMode === "full" ? "bg-[#1f262d] border-[#388bfd]/40" : "bg-[#14191d] border-[#262f36]"
+                effectiveMode === "full" ? "bg-[#e2f5eb]/60 border-[#388bfd]/40" : "bg-[#f8faf9] border-[#e4ebe7]"
               }`}>
                 <RadioGroupItem value="full" id="r-full" className="mt-0.5" />
                 <Label htmlFor="r-full" className="font-normal cursor-pointer flex-1">
                   <div className="flex items-center justify-between">
-                    <span className="font-semibold text-white">
+                    <span className="font-semibold text-foreground">
                       {billingCycleInfo && billingCycleInfo.unpaidStatementBalance <= 0 
                         ? "Current Cycle Balance" 
                         : "Total Outstanding"}
                     </span>
-                    <span className="font-bold text-[#f4f6f2]">{formatCurrency(displayBalance)}</span>
+                    <span className="font-bold text-[#111827]">{formatCurrency(displayBalance)}</span>
                   </div>
                   {billingCycleInfo && (
-                    <p className="text-[11px] text-[#8d9590] mt-0.5">
+                    <p className="text-[11px] text-[#64748b] mt-0.5">
                       {billingCycleInfo.unpaidStatementBalance <= 0 
                         ? `Cycle: ${format(billingCycleInfo.currentCycleStartDate, 'd MMM')} – ${format(billingCycleInfo.nextBillDate, 'd MMM yyyy')} • Due ${format(billingCycleInfo.nextBillDueDate, 'd MMM')}`
                         : "Clears total balance including unbilled transactions"}
@@ -351,10 +351,10 @@ export function PayCreditBillDialog({
 
               {/* Option 3: Custom Amount */}
               <div className={`flex items-center space-x-2.5 p-2.5 rounded-xl border transition-all ${
-                effectiveMode === "custom" ? "bg-[#1f262d] border-[#388bfd]/40" : "bg-[#14191d] border-[#262f36]"
+                effectiveMode === "custom" ? "bg-[#e2f5eb]/60 border-[#388bfd]/40" : "bg-[#f8faf9] border-[#e4ebe7]"
               }`}>
                 <RadioGroupItem value="custom" id="r-custom" />
-                <Label htmlFor="r-custom" className="font-normal cursor-pointer text-white">Custom Amount</Label>
+                <Label htmlFor="r-custom" className="font-normal cursor-pointer text-foreground">Custom Amount</Label>
               </div>
             </RadioGroup>
             
@@ -384,7 +384,7 @@ export function PayCreditBillDialog({
           
           <Button 
             type="submit" 
-            className="w-full bg-[#12b76a] hover:bg-[#10a35e] text-[#10130f] font-bold" 
+            className="w-full bg-[#109958] hover:bg-[#0d854b] text-white font-bold" 
             disabled={loading || !effectiveBankId || effectiveAmount <= 0}
           >
             {loading ? "Processing..." : `Confirm Payment (${formatCurrency(effectiveAmount)})`}

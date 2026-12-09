@@ -8,6 +8,7 @@ class UserCreate(BaseModel):
 
 class UserResponse(BaseModel):
     id: int
+    username: Optional[str] = None
     email: EmailStr
     full_name: str
     currency: Optional[str] = "USD"
@@ -15,6 +16,11 @@ class UserResponse(BaseModel):
 
     class Config:
         from_attributes = True
+
+
+class LoginRequest(BaseModel):
+    username: str
+    password: str
 
 class UserPreferencesUpdate(BaseModel):
     currency: Optional[str] = None

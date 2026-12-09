@@ -14,7 +14,6 @@ import { RepayLoanDialog } from "@/components/RepayLoanDialog";
 import { AddSalaryDialog } from "@/components/AddSalaryDialog";
 import { format } from "date-fns";
 import api from "@/lib/api";
-import { getAccountLogo } from "@/lib/utils";
 
 const ASSET_CLASSES: Record<string, string[]> = {
   "Mutual Funds": ["Equity", "Debt", "Hybrid", "Index", "Commodities"],
@@ -472,13 +471,9 @@ export function AccountDialog({
                   <SelectValue placeholder="Select Bank">
                     {name && (
                       <div className="flex items-center gap-2">
-                        {getAccountLogo(name) ? (
-                          <div className="w-5 h-5 flex items-center justify-center bg-white rounded-full overflow-hidden shrink-0">
-                            <img src={getAccountLogo(name)!} alt="" className="w-full h-full object-contain p-[2px]" />
-                          </div>
-                        ) : (
-                          <div className="w-5 h-5 flex items-center justify-center bg-muted text-muted-foreground rounded-full text-[8px] shrink-0">●</div>
-                        )}
+                        <div className="w-5 h-5 flex items-center justify-center bg-[#edf4fe] rounded-full overflow-hidden shrink-0 p-[2px]">
+                          <img src="/icons_3d/liquid.png" alt="" className="w-full h-full object-contain" />
+                        </div>
                         <span className="truncate">{name}</span>
                       </div>
                     )}
@@ -490,13 +485,9 @@ export function AccountDialog({
                   ).map(bank => (
                     <SelectItem key={bank} value={bank}>
                       <div className="flex items-center gap-2">
-                        {getAccountLogo(bank) ? (
-                          <div className="w-5 h-5 flex items-center justify-center bg-white rounded-full overflow-hidden shrink-0">
-                            <img src={getAccountLogo(bank)!} alt="" className="w-full h-full object-contain p-[2px]" />
-                          </div>
-                        ) : (
-                          <div className="w-5 h-5 flex items-center justify-center bg-muted text-muted-foreground rounded-full text-[8px] shrink-0">●</div>
-                        )}
+                        <div className="w-5 h-5 flex items-center justify-center bg-[#edf4fe] rounded-full overflow-hidden shrink-0 p-[2px]">
+                          <img src="/icons_3d/liquid.png" alt="" className="w-full h-full object-contain" />
+                        </div>
                         <span>{bank}</span>
                       </div>
                     </SelectItem>
@@ -509,13 +500,9 @@ export function AccountDialog({
                   <SelectValue placeholder="Select Credit Card">
                     {name && (
                       <div className="flex items-center gap-2">
-                        {getAccountLogo(name) ? (
-                          <div className="w-5 h-5 flex items-center justify-center bg-white rounded-full overflow-hidden shrink-0">
-                            <img src={getAccountLogo(name)!} alt="" className="w-full h-full object-contain p-[2px]" />
-                          </div>
-                        ) : (
-                          <div className="w-5 h-5 flex items-center justify-center bg-muted text-muted-foreground rounded-full text-[8px] shrink-0">●</div>
-                        )}
+                        <div className="w-5 h-5 flex items-center justify-center bg-[#fdeeee] rounded-full overflow-hidden shrink-0 p-[2px]">
+                          <img src="/icons_3d/debt.png" alt="" className="w-full h-full object-contain" />
+                        </div>
                         <span className="truncate">{name}</span>
                       </div>
                     )}
@@ -527,13 +514,9 @@ export function AccountDialog({
                   ).map(cc => (
                     <SelectItem key={cc} value={cc}>
                       <div className="flex items-center gap-2">
-                        {getAccountLogo(cc) ? (
-                          <div className="w-5 h-5 flex items-center justify-center bg-white rounded-full overflow-hidden shrink-0">
-                            <img src={getAccountLogo(cc)!} alt="" className="w-full h-full object-contain p-[2px]" />
-                          </div>
-                        ) : (
-                          <div className="w-5 h-5 flex items-center justify-center bg-muted text-muted-foreground rounded-full text-[8px] shrink-0">●</div>
-                        )}
+                        <div className="w-5 h-5 flex items-center justify-center bg-[#fdeeee] rounded-full overflow-hidden shrink-0 p-[2px]">
+                          <img src="/icons_3d/debt.png" alt="" className="w-full h-full object-contain" />
+                        </div>
                         <span>{cc}</span>
                       </div>
                     </SelectItem>

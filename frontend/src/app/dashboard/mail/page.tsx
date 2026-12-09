@@ -13,23 +13,33 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 
+interface SentEmail {
+  id: number;
+  to_email: string;
+  subject: string;
+  body: string;
+  sent_at: string;
+}
+
 export default function MailPage() {
-  const { data: emails = [], isLoading } = useSWR("/mail", fetcher);
+  const { data: emails = [], isLoading } = useSWR<SentEmail[]>("/mail", fetcher);
   
   const [isComposeOpen, setIsComposeOpen] = useState(false);
   const [toEmail, setToEmail] = useState("");
   const [subject, setSubject] = useState("");
   const [body, setBody] = useState("");
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
   
   const [isDrafting, setIsDrafting] = useState(false);
   const [isSending, setIsSending] = useState(false);
 
   const handleDraftWithAI = async () => {
     if (!toEmail || !subject) {
-      alert("Please enter a recipient and a subject first!");
+      setErrorMsg("Please enter a recipient and a subject first.");
       return;
     }
     
+    setErrorMsg(null);
     setIsDrafting(true);
     try {
       const res = await api.post("/mail/draft", {
@@ -40,7 +50,7 @@ export default function MailPage() {
       setBody(res.data.content);
     } catch (error) {
       console.error("Failed to draft email", error);
-      alert("Failed to draft email with AI.");
+      setErrorMsg("Failed to draft email with AI.");
     } finally {
       setIsDrafting(false);
     }
@@ -49,6 +59,7 @@ export default function MailPage() {
   const handleSend = async () => {
     if (!toEmail || !subject || !body) return;
     
+    setErrorMsg(null);
     setIsSending(true);
     try {
       // Replace newlines with <br> for HTML email
@@ -67,7 +78,7 @@ export default function MailPage() {
       setBody("");
     } catch (error) {
       console.error("Failed to send email", error);
-      alert("Failed to send email.");
+      setErrorMsg("Failed to send email. Please check the recipient and try again.");
     } finally {
       setIsSending(false);
     }
@@ -95,7 +106,7 @@ export default function MailPage() {
             <p className="text-sm">Emails you send will appear here.</p>
           </div>
         ) : (
-          emails.map((email: any) => (
+          emails.map((email) => (
             <Card key={email.id}>
               <CardHeader className="py-4">
                 <div className="flex justify-between items-start">
@@ -131,6 +142,11 @@ export default function MailPage() {
           </DialogHeader>
           
           <div className="space-y-4 py-4">
+            {errorMsg && (
+              <div className="rounded-md bg-destructive/15 border border-destructive/30 px-3 py-2 text-xs text-destructive">
+                {errorMsg}
+              </div>
+            )}
             <div className="space-y-2">
               <Label>To</Label>
               <Input 

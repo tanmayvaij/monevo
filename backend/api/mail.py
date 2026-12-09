@@ -12,6 +12,9 @@ env = Environment(loader=FileSystemLoader(templates_dir))
 # Now using your custom verified domain!
 FROM_EMAIL = "VittOS Assistant <vittos@tanmayvaij.dev>"
 
+APP_URL = os.getenv("FRONTEND_URL", "http://localhost:3000").rstrip("/")
+
+
 def send_daily_tasks_email(to_email: str, name: str, date_str: str, tasks: list):
     """Sends a daily task reminder email."""
     if not resend.api_key:
@@ -19,7 +22,7 @@ def send_daily_tasks_email(to_email: str, name: str, date_str: str, tasks: list)
         return
 
     template = env.get_template("daily_tasks.html")
-    html_content = template.render(name=name, date=date_str, tasks=tasks)
+    html_content = template.render(name=name, date=date_str, tasks=tasks, app_url=APP_URL)
     
     try:
         r = resend.Emails.send({
@@ -44,7 +47,8 @@ def send_weekly_summary_email(to_email: str, name: str, date_str: str, income: s
         date=date_str, 
         income=income, 
         expenses=expenses, 
-        net_worth=net_worth
+        net_worth=net_worth,
+        app_url=APP_URL
     )
     
     try:

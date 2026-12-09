@@ -17,7 +17,7 @@
 </head>
 <body>
     <div class="header">
-        <a href="http://localhost:3000" class="logo">VittOS</a>
+        <a href="{{ app_url }}" class="logo">VittOS</a>
         <div class="title">Your Daily Tasks</div>
         <p>Good morning, {{ name }}! Here's what's on your agenda for today, {{ date }}.</p>
     </div>
@@ -32,7 +32,7 @@
             {% endfor %}
         </ul>
         <div style="text-align: center;">
-            <a href="http://localhost:3000/dashboard/tasks" class="btn">View Calendar</a>
+            <a href="{{ app_url }}/dashboard/tasks" class="btn">View Calendar</a>
         </div>
     {% else %}
         <div class="empty-state">

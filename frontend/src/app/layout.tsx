@@ -26,7 +26,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
   return (
     <html
       lang="en"
-      className={`${outfit.variable} h-full antialiased dark font-light`}
+      className={`${outfit.variable} h-full antialiased font-light`}
     >
       <body className={`min-h-full flex flex-col font-sans font-light ${outfit.className}`}>{children}</body>
     </html>

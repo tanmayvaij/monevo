@@ -1,3 +1,4 @@
+/* eslint-disable @next/next/no-img-element */
 "use client";
 
 import React, { useState, useMemo } from "react";
@@ -5,35 +6,33 @@ import useSWR, { mutate } from "swr";
 import Link from "next/link";
 import { format } from "date-fns";
 import fetcher from "@/lib/fetcher";
-import { 
-  TrendingUp, 
-  Wallet, 
-  CreditCard, 
-  Users, 
-  LineChart as LineChartIcon,
-  Sparkles,
+import {
+  TrendingUp,
+  Bell,
+  Plus,
+  ArrowLeftRight,
   ArrowUpRight,
   ArrowDownRight,
-  LayoutDashboard,
-  PieChart as PieChartIcon
+  PieChart as PieChartIcon,
+  Activity,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { AddTransactionDialog } from "@/components/AddTransactionDialog";
 import { TransferDialog } from "@/components/TransferDialog";
-import { 
-  BarChart, 
-  Bar, 
-  AreaChart, 
-  Area, 
-  XAxis, 
-  YAxis, 
-  CartesianGrid, 
-  Tooltip, 
-  ResponsiveContainer, 
-  PieChart, 
-  Pie, 
-  Cell, 
-  LabelList 
+import {
+  BarChart,
+  Bar,
+  AreaChart,
+  Area,
+  XAxis,
+  YAxis,
+  CartesianGrid,
+  Tooltip,
+  ResponsiveContainer,
+  PieChart,
+  Pie,
+  Cell,
+  LabelList,
 } from "recharts";
 
 interface Account {
@@ -80,6 +79,11 @@ interface Transaction {
   to_account_id?: number;
 }
 
+interface TaskItem {
+  id: number;
+  is_completed: boolean;
+}
+
 interface UserProfile {
   name?: string;
   full_name?: string;
@@ -87,83 +91,78 @@ interface UserProfile {
   [key: string]: unknown;
 }
 
-const PIE_COLORS = ['#3b82f6', '#10b981', '#f59e0b', '#ef4444', '#8b5cf6', '#ec4899', '#06b6d4', '#14b8a6'];
+const PIE_COLORS = ["#60a5fa", "#109958", "#f59e0b", "#8b5cf6", "#06b6d4", "#ec4899", "#ef4444", "#14b8a6"];
 
-// Custom Standalone Tooltip for Recharts (defined outside to avoid react-hooks/static-components)
-function CustomChartTooltip({ 
-  active, 
-  payload, 
-  label, 
+function CustomChartTooltip({
+  active,
+  payload,
+  label,
   mode = "liquid",
-  currency = "USD",
-  accounts
-}: { 
-  active?: boolean; 
-  payload?: Array<{ payload: Record<string, unknown> }>; 
-  label?: string; 
+  currency = "INR",
+  accounts,
+}: {
+  active?: boolean;
+  payload?: Array<{ payload: Record<string, unknown> }>;
+  label?: string;
   mode?: "liquid" | "networth";
   currency?: string;
   accounts?: Array<{ name: string }>;
 }) {
   if (active && payload && payload.length) {
     const data = payload[0].payload;
-    const formatCur = (val: number) => {
-      return new Intl.NumberFormat("en-US", { style: "currency", currency }).format(val);
-    };
+    const formatCur = (val: number) =>
+      new Intl.NumberFormat(currency === "INR" ? "en-IN" : "en-US", {
+        style: "currency",
+        currency,
+      }).format(val);
 
     const formattedDate = (() => {
       try {
-        return label ? format(new Date(label), 'MMM d, yyyy') : '';
+        return label ? format(new Date(label), "MMM d, yyyy") : "";
       } catch {
-        return label || '';
+        return label || "";
       }
     })();
 
     if (mode === "liquid") {
       const totalLiquid = Number(data.balance ?? data.liquid_balance ?? 0);
-      const accountsList: Array<[string, unknown]> = accounts && accounts.length > 0
-        ? accounts.map(a => [a.name, data[a.name] ?? 0])
-        : Object.entries(data).filter(([k]) => {
-            const lowerK = k.toLowerCase();
-            return (
-              k !== 'date' &&
-              k !== 'id' &&
-              lowerK !== 'balance' &&
-              lowerK !== 'liquid_balance' &&
-              lowerK !== 'liquid' &&
-              !lowerK.includes('net') &&
-              !lowerK.includes('worth') &&
-              !lowerK.includes('invest') &&
-              !lowerK.includes('owed') &&
-              !lowerK.includes('by_me') &&
-              !lowerK.includes('to_me')
-            );
-          });
+      const accountsList: Array<[string, unknown]> =
+        accounts && accounts.length > 0
+          ? accounts.map((a) => [a.name, data[a.name] ?? 0])
+          : Object.entries(data).filter(([k]) => {
+              const lowerK = k.toLowerCase();
+              return (
+                k !== "date" &&
+                k !== "id" &&
+                lowerK !== "balance" &&
+                lowerK !== "liquid_balance" &&
+                lowerK !== "liquid" &&
+                !lowerK.includes("net") &&
+                !lowerK.includes("worth") &&
+                !lowerK.includes("invest") &&
+                !lowerK.includes("owed") &&
+                !lowerK.includes("by_me") &&
+                !lowerK.includes("to_me")
+              );
+            });
 
       return (
-        <div className="bg-[#14181c] border border-[#273037] rounded-xl p-3 text-white shadow-xl min-w-[200px]">
-          <div className="mb-2 text-[11px] text-[#8d9590] font-semibold">
-            {formattedDate}
-          </div>
-          
+        <div className="bg-white border border-[#e4ebe7] rounded-xl p-3 text-[#111827] shadow-lg min-w-[200px]">
+          <div className="mb-2 text-[11px] text-[#64748b] font-medium">{formattedDate}</div>
           <div className="flex items-center justify-between gap-4 text-xs">
-            <span className="text-[#8d9590] font-medium">Liquid Cash</span>
-            <span className="font-bold text-[#12b76a]">
-              {formatCur(totalLiquid)}
-            </span>
+            <span className="text-[#64748b] font-medium">Liquid Cash</span>
+            <span className="font-semibold text-[#109958]">{formatCur(totalLiquid)}</span>
           </div>
 
           {accountsList.length > 0 && (
-            <div className="mt-2 pt-2 border-t border-[#232b31] space-y-1.5">
-              <span className="text-[10px] text-[#717874] uppercase font-semibold tracking-wider block">
+            <div className="mt-2 pt-2 border-t border-[#eef2ef] space-y-1">
+              <span className="text-[10px] text-[#94a3b8] uppercase font-medium tracking-wider block">
                 Savings Accounts
               </span>
-              {accountsList.map(([accName, accVal]) => (
-                <div key={accName} className="flex items-center justify-between gap-4 text-xs">
-                  <span className="text-[#8d9590] truncate max-w-[130px]">{accName}</span>
-                  <span className="font-medium text-[#f4f6f2] text-right">
-                    {formatCur(Number(accVal) || 0)}
-                  </span>
+              {accountsList.map(([name, val]) => (
+                <div key={name} className="flex items-center justify-between gap-4 text-[11px]">
+                  <span className="text-[#475569] truncate max-w-[130px]">{name}</span>
+                  <span className="font-medium text-[#111827]">{formatCur(Number(val || 0))}</span>
                 </div>
               ))}
             </div>
@@ -172,32 +171,41 @@ function CustomChartTooltip({
       );
     }
 
-    // Net Worth Mode
-    const totalNetWorth = Number(data.networth ?? 0);
-    const aggregates = [
-      { key: 'networth', label: 'Net Worth', val: totalNetWorth, color: '#3985f5', isHero: true },
-      { key: 'balance', label: 'Liquid Cash', val: Number(data.balance ?? 0), color: '#12b76a' },
-      { key: 'invested', label: 'Invested', val: Number(data.invested ?? 0), color: '#70a7ff' },
-      { key: 'owed_to_me', label: 'Owed to you', val: Number(data.owed_to_me ?? 0), color: '#d99516' },
-      { key: 'owed_by_me', label: 'Debt', val: Number(data.owed_by_me ?? 0), color: '#f0444f' },
-    ].filter(item => item.isHero || item.val !== 0);
+    const networth = Number(data.networth ?? 0);
+    const liquid = Number(data.balance ?? 0);
+    const invested = Number(data.invested ?? 0);
+    const owedToMe = Number(data.owed_to_me ?? 0);
+    const owedByMe = Number(data.owed_by_me ?? 0);
 
     return (
-      <div className="bg-[#14181c] border border-[#273037] rounded-xl p-3 text-white shadow-xl min-w-[190px]">
-        <div className="mb-2 text-[11px] text-[#8d9590] font-semibold">
-          {formattedDate}
-        </div>
+      <div className="bg-white border border-[#e4ebe7] rounded-xl p-3 text-[#111827] shadow-lg min-w-[210px]">
+        <div className="mb-2 text-[11px] text-[#64748b] font-medium">{formattedDate}</div>
         <div className="space-y-1.5 text-xs">
-          {aggregates.map((item) => (
-            <div key={item.key} className="flex items-center justify-between gap-4">
-              <span className={item.isHero ? "font-semibold text-white" : "text-[#8d9590]"}>
-                {item.label}
-              </span>
-              <span className="font-semibold text-right" style={{ color: item.color }}>
-                {formatCur(item.val)}
-              </span>
+          <div className="flex items-center justify-between gap-4">
+            <span className="text-[#64748b]">Net Worth</span>
+            <span className="font-semibold text-[#109958]">{formatCur(networth)}</span>
+          </div>
+          <div className="h-[1px] bg-[#eef2ef] my-1" />
+          <div className="flex items-center justify-between gap-4">
+            <span className="text-[#64748b]">Liquid Cash</span>
+            <span className="font-medium text-[#111827]">{formatCur(liquid)}</span>
+          </div>
+          <div className="flex items-center justify-between gap-4">
+            <span className="text-[#64748b]">Invested</span>
+            <span className="font-medium text-[#6d28d9]">{formatCur(invested)}</span>
+          </div>
+          {owedToMe > 0 && (
+            <div className="flex items-center justify-between gap-4">
+              <span className="text-[#64748b]">Owed to Me</span>
+              <span className="font-medium text-[#d97706]">{formatCur(owedToMe)}</span>
             </div>
-          ))}
+          )}
+          {owedByMe > 0 && (
+            <div className="flex items-center justify-between gap-4">
+              <span className="text-[#64748b]">Debt</span>
+              <span className="font-medium text-[#ef4444]">-{formatCur(owedByMe)}</span>
+            </div>
+          )}
         </div>
       </div>
     );
@@ -206,46 +214,53 @@ function CustomChartTooltip({
 }
 
 export default function DashboardPage() {
-  const { data: summary, isLoading: loadingSummary } = useSWR<FinanceSummary>('/finance/summary', fetcher);
-  const { data: transactions = [], isLoading: loadingTx } = useSWR<Transaction[]>('/transactions', fetcher);
-  const { data: user, isLoading: loadingUser } = useSWR<UserProfile>('/users/me', fetcher);
-  const { isLoading: loadingAccounts } = useSWR<Account[]>('/accounts', fetcher);
+  const { data: summary, isLoading: loadingSummary } = useSWR<FinanceSummary>("/finance/summary", fetcher);
+  const { data: transactions = [], isLoading: loadingTx } = useSWR<Transaction[]>("/transactions", fetcher);
+  const { data: user, isLoading: loadingUser } = useSWR<UserProfile>("/users/me", fetcher);
+  const { data: tasks = [] } = useSWR<TaskItem[]>("/tasks", fetcher);
+  const { isLoading: loadingAccounts } = useSWR<Account[]>("/accounts", fetcher);
 
   const [trendTab, setTrendTab] = useState<"liquid" | "networth">("liquid");
   const [historyTab, setHistoryTab] = useState<"expense" | "income" | "savings" | "investment">("expense");
   const [selectedMonth, setSelectedMonth] = useState<string>(
-    `${new Date().getFullYear()}-${String(new Date().getMonth() + 1).padStart(2, '0')}`
+    `${new Date().getFullYear()}-${String(new Date().getMonth() + 1).padStart(2, "0")}`
   );
 
+  const currencyCode = user?.currency || "INR";
+
   const formatCurrency = (amount: number) => {
-    return new Intl.NumberFormat("en-US", {
+    return new Intl.NumberFormat(currencyCode === "INR" ? "en-IN" : "en-US", {
       style: "currency",
-      currency: user?.currency || "USD",
+      currency: currencyCode,
+      minimumFractionDigits: 2,
+      maximumFractionDigits: 2,
     }).format(amount);
   };
 
   const formatCompactCurrency = (amount: number) => {
     const abs = Math.abs(amount);
-    const symbol = user?.currency === "INR" ? "₹" : user?.currency === "EUR" ? "€" : user?.currency === "GBP" ? "£" : "$";
+    const symbol = currencyCode === "INR" ? "₹" : currencyCode === "EUR" ? "€" : currencyCode === "GBP" ? "£" : "$";
     if (abs >= 10000000) return `${symbol}${(amount / 10000000).toFixed(1)}Cr`;
     if (abs >= 100000) return `${symbol}${(amount / 100000).toFixed(1)}L`;
-    if (abs >= 1000) return `${symbol}${(amount / 1000).toFixed(0)}k`;
+    if (abs >= 1000) return `${symbol}${(amount / 1000).toFixed(1).replace(/\.0$/, "")}k`;
     return `${symbol}${Math.round(amount)}`;
   };
 
   const totalDebt = useMemo(() => {
-    return summary?.accounts?.reduce((sum: number, acc: Account) => {
-      if ((acc.type === 'loan' || acc.type === 'borrower' || acc.type === 'company') && acc.balance < 0) {
-        return sum + Math.abs(acc.balance);
-      }
-      return sum;
-    }, 0) || 0;
+    return (
+      summary?.accounts?.reduce((sum: number, acc: Account) => {
+        if ((acc.type === "loan" || acc.type === "credit" || acc.type === "borrower" || acc.type === "company") && acc.balance < 0) {
+          return sum + Math.abs(acc.balance);
+        }
+        return sum;
+      }, 0) || 0
+    );
   }, [summary]);
 
   const availableMonths = useMemo<string[]>(() => {
-    const current = `${new Date().getFullYear()}-${String(new Date().getMonth() + 1).padStart(2, '0')}`;
+    const current = `${new Date().getFullYear()}-${String(new Date().getMonth() + 1).padStart(2, "0")}`;
     if (!summary?.monthly) return [current];
-    const months = new Set<string>(summary.monthly.map(m => m.month));
+    const months = new Set<string>(summary.monthly.map((m) => m.month));
     months.add(current);
     return Array.from(months).sort().reverse();
   }, [summary]);
@@ -253,20 +268,43 @@ export default function DashboardPage() {
   const historicalMonthlyData = useMemo(() => {
     if (!summary?.monthly) return [];
     const recentMonths = availableMonths.slice(0, 6).reverse();
-    return recentMonths.map(m => {
-      const existing = summary.monthly?.find(sm => sm.month === m);
+    return recentMonths.map((m) => {
+      const existing = summary.monthly?.find((sm) => sm.month === m);
       return existing || { month: m, income: 0, expense: 0, investment: 0, savings: 0 };
     });
   }, [summary, availableMonths]);
 
+  const { monthlyAvgExpense, activeExpenseMonthsCount } = useMemo(() => {
+    const monthsWithExpense = (summary?.monthly ?? []).filter((m) => (m.expense || 0) > 0);
+    if (monthsWithExpense.length === 0) {
+      return { monthlyAvgExpense: 0, activeExpenseMonthsCount: 0 };
+    }
+    const totalExpense = monthsWithExpense.reduce((acc, m) => acc + (m.expense || 0), 0);
+    return {
+      monthlyAvgExpense: totalExpense / monthsWithExpense.length,
+      activeExpenseMonthsCount: monthsWithExpense.length,
+    };
+  }, [summary]);
+
+  // Compute Net Worth 30-day delta
+  const netWorthDeltaPct = useMemo(() => {
+    const hist = summary?.balance_history;
+    if (!hist || hist.length < 2) return null;
+    const latest = Number(hist[hist.length - 1]?.networth ?? summary?.net_worth ?? 0);
+    const refIdx = Math.max(0, hist.length - 31);
+    const prev = Number(hist[refIdx]?.networth ?? 0);
+    if (prev <= 0) return null;
+    return ((latest - prev) / prev) * 100;
+  }, [summary]);
+
   // Compute Liquid Balance chart data
   const liquidBalanceChartData = useMemo(() => {
     if (!summary?.balance_history) return [];
-    const savingsAccounts = (summary.accounts || []).filter(a => ['savings', 'cash'].includes(a.type));
+    const savingsAccounts = (summary.accounts || []).filter((a) => ["savings", "cash"].includes(a.type));
     if (!transactions.length) {
-      return summary.balance_history.map(day => {
+      return summary.balance_history.map((day) => {
         const dp: Record<string, unknown> = { date: day.date, balance: day.balance };
-        savingsAccounts.forEach(acc => {
+        savingsAccounts.forEach((acc) => {
           dp[acc.name] = acc.balance;
         });
         return dp;
@@ -277,59 +315,67 @@ export default function DashboardPage() {
     const balances: Record<number, number> = {};
 
     let txIndex = 0;
-    return summary.balance_history.map(day => {
-      const dayEnd = new Date(day.date + 'T23:59:59.999Z').getTime();
+    return summary.balance_history.map((day) => {
+      const dayEnd = new Date(day.date + "T23:59:59.999Z").getTime();
 
       while (txIndex < sortedTxs.length && new Date(sortedTxs[txIndex].date).getTime() <= dayEnd) {
         const tx = sortedTxs[txIndex];
-        if (['income', 'opening_balance', 'investment_withdrawn', 'loan_repaid', 'initial_investment', 'initial_loan_given', 'reimbursement_received', 'initial_receivable'].includes(tx.type)) {
+        if (
+          [
+            "income",
+            "opening_balance",
+            "investment_withdrawn",
+            "loan_repaid",
+            "initial_investment",
+            "initial_loan_given",
+            "reimbursement_received",
+            "initial_receivable",
+          ].includes(tx.type)
+        ) {
           if (tx.account_id) balances[tx.account_id] = (balances[tx.account_id] || 0) + tx.amount;
-        } else if (['expense', 'investment', 'loan_given', 'reimbursable_expense', 'transfer'].includes(tx.type)) {
+        } else if (["expense", "investment", "loan_given", "reimbursable_expense", "transfer"].includes(tx.type)) {
           if (tx.account_id) balances[tx.account_id] = (balances[tx.account_id] || 0) - tx.amount;
         }
 
-        if (['transfer', 'investment', 'loan_given', 'reimbursable_expense', 'initial_receivable', 'initial_loan_given'].includes(tx.type)) {
+        if (["transfer", "investment", "loan_given", "reimbursable_expense", "initial_receivable", "initial_loan_given"].includes(tx.type)) {
           if (tx.to_account_id) balances[tx.to_account_id] = (balances[tx.to_account_id] || 0) + tx.amount;
         }
-        if (['loan_repaid', 'reimbursement_received', 'investment_withdrawn'].includes(tx.type)) {
+        if (["loan_repaid", "reimbursement_received", "investment_withdrawn"].includes(tx.type)) {
           if (tx.to_account_id) balances[tx.to_account_id] = (balances[tx.to_account_id] || 0) - tx.amount;
         }
         txIndex++;
       }
 
       const dataPoint: Record<string, unknown> = { date: day.date, balance: day.balance };
-      savingsAccounts.forEach(acc => {
+      savingsAccounts.forEach((acc) => {
         dataPoint[acc.name] = balances[acc.id] || 0;
       });
       return dataPoint;
     });
   }, [summary, transactions]);
 
-  // Expenses & Income calculation for the selected month
-  const { categoryExpenses, currentMonthData, currentMonthSavingsNum, savingsRateNum, avgDailySpending, avgTxSize, largestExpense, mostFreqCategory } = useMemo(() => {
+  // Expenses, Income, Health Score & Deltas for selected month
+  const {
+    categoryExpenses,
+    currentMonthData,
+    currentMonthSavingsNum,
+    incomeDeltaPct,
+    expenseDeltaPct,
+    healthScore,
+    healthLabel,
+  } = useMemo(() => {
     const categoryExpensesMap = new Map<string, number>();
-    const categoryTxCountMap = new Map<string, number>();
-    let expenseTxCount = 0;
-    let maxExpense = { amount: 0, description: '', category: '' };
 
     if (transactions && transactions.length > 0) {
-      const [selYear, selMonth] = selectedMonth.split('-');
+      const [selYear, selMonth] = selectedMonth.split("-");
       const targetMonth = parseInt(selMonth) - 1;
       const targetYear = parseInt(selYear);
 
-      transactions.forEach(tx => {
+      transactions.forEach((tx) => {
         const txDate = new Date(tx.date);
         if (txDate.getMonth() === targetMonth && txDate.getFullYear() === targetYear) {
-          if (tx.category !== 'Initial Balance' && tx.category !== 'Balance Adjustment') {
-            if (tx.type === 'expense') {
-              const current = categoryExpensesMap.get(tx.category) || 0;
-              categoryExpensesMap.set(tx.category, current + tx.amount);
-              expenseTxCount++;
-              if (tx.amount > maxExpense.amount) {
-                maxExpense = { amount: tx.amount, description: tx.description || 'Unnamed', category: tx.category };
-              }
-              categoryTxCountMap.set(tx.category, (categoryTxCountMap.get(tx.category) || 0) + 1);
-            }
+          if (tx.category !== "Initial Balance" && tx.category !== "Balance Adjustment" && tx.type === "expense") {
+            categoryExpensesMap.set(tx.category, (categoryExpensesMap.get(tx.category) || 0) + tx.amount);
           }
         }
       });
@@ -339,47 +385,57 @@ export default function DashboardPage() {
       .map(([name, amount]) => ({ name, amount }))
       .sort((a, b) => b.amount - a.amount);
 
-    const mData = summary?.monthly?.find(m => m.month === selectedMonth) || {
+    const mData = summary?.monthly?.find((m) => m.month === selectedMonth) || {
       month: selectedMonth,
       income: 0,
       expense: 0,
       investment: 0,
-      savings: 0
+      savings: 0,
     };
 
+    const [selYear, selMonth] = selectedMonth.split("-");
+    const prevDate = new Date(parseInt(selYear), parseInt(selMonth) - 2, 1);
+    const prevMonthStr = `${prevDate.getFullYear()}-${String(prevDate.getMonth() + 1).padStart(2, "0")}`;
+    const prevData = summary?.monthly?.find((m) => m.month === prevMonthStr);
+
+    const incDelta =
+      prevData && prevData.income > 0 ? ((mData.income - prevData.income) / prevData.income) * 100 : null;
+    const expDelta =
+      prevData && prevData.expense > 0 ? ((mData.expense - prevData.expense) / prevData.expense) * 100 : null;
+
     const savings = mData.income - mData.expense;
-    const sRate = mData.income > 0 ? ((savings / mData.income) * 100).toFixed(1) : "0";
 
-    const [selYear, selMonth] = selectedMonth.split('-');
-    const isCurrentMonth = new Date().getMonth() === parseInt(selMonth) - 1 && new Date().getFullYear() === parseInt(selYear);
-    const daysInSelectedMonth = isCurrentMonth ? new Date().getDate() : new Date(parseInt(selYear), parseInt(selMonth), 0).getDate();
-
-    const dailySpend = daysInSelectedMonth > 0 ? mData.expense / daysInSelectedMonth : 0;
-    const avgTx = expenseTxCount > 0 ? mData.expense / expenseTxCount : 0;
-
-    const topCategory = Array.from(categoryTxCountMap.entries()).sort((a, b) => {
-      if (b[1] !== a[1]) return b[1] - a[1];
-      return (categoryExpensesMap.get(b[0]) || 0) - (categoryExpensesMap.get(a[0]) || 0);
-    })[0]?.[0] || 'None';
+    // Health score based on liquidity + investment buffer + monthly cashflow
+    const liquidRatio = (summary?.liquid_balance || 0) / Math.max(1, mData.expense || 10000);
+    const baseScore = Math.min(45, Math.round(liquidRatio * 14));
+    const investBonus = (summary?.total_invested || 0) > 0 ? 25 : 0;
+    const flowScore =
+      mData.income > mData.expense
+        ? 25
+        : mData.expense > 0
+          ? Math.max(5, Math.round(20 - ((mData.expense - mData.income) / Math.max(1, summary?.liquid_balance || 10000)) * 20))
+          : 20;
+    const score = Math.max(15, Math.min(98, baseScore + investBonus + flowScore));
+    const label = score >= 65 ? "Healthy" : score >= 40 ? "Moderate" : "Needs Care";
 
     return {
       categoryExpenses: catExpenses,
       currentMonthData: mData,
       currentMonthSavingsNum: savings,
-      savingsRateNum: sRate,
-      avgDailySpending: dailySpend,
-      avgTxSize: avgTx,
-      largestExpense: maxExpense,
-      mostFreqCategory: topCategory
+      incomeDeltaPct: incDelta,
+      expenseDeltaPct: expDelta,
+      healthScore: score,
+      healthLabel: label,
     };
   }, [transactions, selectedMonth, summary]);
 
+  const pendingTaskCount = useMemo(() => tasks.filter((t) => !t.is_completed).length, [tasks]);
   const loading = loadingSummary || loadingTx || loadingUser || loadingAccounts;
 
   if (loading) {
     return (
-      <div className="w-full min-h-[500px] flex flex-col items-center justify-center gap-3 text-[#8d9590]">
-        <div className="w-8 h-8 rounded-full border-2 border-[#b7ff45] border-t-transparent animate-spin" />
+      <div className="w-full min-h-[500px] flex flex-col items-center justify-center gap-3 text-[#64748b]">
+        <div className="w-8 h-8 rounded-full border-2 border-[#109958] border-t-transparent animate-spin" />
         <span className="text-xs font-medium">Loading financial intelligence...</span>
       </div>
     );
@@ -387,464 +443,475 @@ export default function DashboardPage() {
 
   if (!summary) return null;
 
+  const firstName = (user?.full_name || user?.name || "User").split(" ")[0];
+  const gaugeRadius = 35;
+  const gaugeCirc = 2 * Math.PI * gaugeRadius;
+  const gaugeOffset = gaugeCirc - (healthScore / 100) * gaugeCirc;
+
   return (
-    <div className="w-full space-y-3.5 pb-2">
-      
-      {/* 1. TOP HEADER & PRIMARY ACTIONS */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 pb-3.5 border-b border-[#1f262b]">
-        {/* Left: Branding, Title & Date */}
-        <div className="flex items-start sm:items-center gap-3 sm:gap-4">
-          <div className="w-10 h-10 sm:w-12 sm:h-12 rounded-xl sm:rounded-2xl bg-gradient-to-br from-[#1a2127] to-[#12161a] border border-[#2a343d] flex items-center justify-center text-[#b7ff45] shadow-[0_0_20px_rgba(183,255,69,0.08)] shrink-0">
-            <LayoutDashboard className="w-5 h-5 sm:w-6 sm:h-6" />
-          </div>
-          <div>
-            <div className="flex items-center gap-2 mb-0.5 sm:mb-1">
-              <span className="text-[10px] font-semibold uppercase tracking-wider text-[#8d9590]">Executive Overview</span>
-              <span className="text-[#36413a]">•</span>
-              <span className="inline-flex items-center gap-1.5 text-[11px] font-medium text-[#b7ff45] bg-[#17241b] border border-[#263c26] px-2 py-0.5 rounded-full">
-                <span className="w-1.5 h-1.5 rounded-full bg-[#b7ff45] animate-pulse" />
-                Live Sync
-              </span>
+    <div className="w-full space-y-5">
+      {/* 1. GREETING HEADER */}
+      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3.5">
+        <div className="flex items-start sm:items-center justify-between gap-3">
+          <div className="flex items-center gap-3 min-w-0">
+            <img src="/icons_3d/sun.png" alt="Sun" className="w-10 h-10 sm:w-11 sm:h-11 object-contain shrink-0" />
+            <div className="min-w-0">
+              <h1 className="text-xl sm:text-[26px] font-semibold tracking-tight text-[#111827] leading-tight truncate">
+                Good morning, <span className="text-[#109958]">{firstName}!</span>
+              </h1>
+              <p className="text-[11px] sm:text-[13px] text-[#64748b] mt-0.5 leading-snug">
+                Track your wealth, manage your cash flow, and reach your goals.
+              </p>
             </div>
-            <h1 className="text-xl sm:text-2xl md:text-3xl font-extrabold tracking-tight text-[#f4f6f2]">
-              Good morning{user?.name ? `, ${user.name}` : ''}
-            </h1>
-            <p className="text-xs sm:text-sm text-[#8d9590] mt-0.5 max-w-xl leading-relaxed">
-              Track net worth trajectory, liquidity, and monthly cash flow metrics for <span className="text-[#f4f6f2] font-semibold">{format(new Date(selectedMonth + '-01'), 'MMMM yyyy')}</span>.
-            </p>
+          </div>
+
+          {/* Mobile-only top-right Bell & Avatar */}
+          <div className="flex lg:hidden items-center gap-2 shrink-0">
+            <Link
+              href="/dashboard/tasks"
+              title="Pending Tasks"
+              className="relative w-9 h-9 rounded-full bg-white border border-[#e4ebe7] flex items-center justify-center text-[#475569] shadow-[0_1px_4px_rgba(15,23,42,0.03)]"
+            >
+              <Bell className="w-4 h-4" />
+              {pendingTaskCount > 0 && (
+                <span className="absolute top-1.5 right-2 w-2 h-2 rounded-full bg-[#ef4444] ring-2 ring-white" />
+              )}
+            </Link>
+            <Link
+              href="/dashboard/settings"
+              className="w-9 h-9 rounded-full bg-[#109958] text-white flex items-center justify-center font-semibold text-xs shadow-xs"
+              title="Account Settings"
+            >
+              {firstName.charAt(0).toUpperCase()}
+            </Link>
           </div>
         </div>
 
-        {/* Right: Month Selector & Quick Actions */}
-        <div className="grid grid-cols-2 md:flex items-center gap-2 sm:gap-2.5 w-full md:w-auto pt-1 md:pt-0">
-          {/* Month Selector */}
-          <div className="relative w-full md:w-auto">
-            <select 
-              className="w-full md:w-auto h-9 sm:h-10 pl-3 pr-7 sm:pl-3.5 sm:pr-8 bg-[#14181c] border border-[#273037] hover:border-[#38444e] rounded-xl text-xs font-semibold text-[#f4f6f2] outline-none cursor-pointer appearance-none transition-all shadow-inner"
+        {/* Action Controls (single clean row on mobile & desktop) */}
+        <div className="grid grid-cols-[auto_auto_1fr] lg:flex items-center gap-2 sm:gap-2.5 w-full lg:w-auto">
+          <div className="relative">
+            <select
+              className="h-9 sm:h-9.5 pl-3 pr-7 sm:pl-3.5 sm:pr-8 bg-white border border-[#e4ebe7] hover:border-[#cbd5e1] rounded-full text-[11px] sm:text-xs font-medium text-[#111827] outline-none cursor-pointer appearance-none shadow-[0_1px_4px_rgba(15,23,42,0.03)]"
               value={selectedMonth}
               onChange={(e) => setSelectedMonth(e.target.value)}
             >
-              {availableMonths.map(m => (
-                <option key={m} value={m}>{format(new Date(m + '-01'), 'MMM yyyy')}</option>
+              {availableMonths.map((m) => (
+                <option key={m} value={m}>
+                  {format(new Date(m + "-01"), "MMM yyyy")}
+                </option>
               ))}
             </select>
-            <div className="absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none text-[#717874] text-[10px]">
-              ▼
+            <div className="absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none text-[#64748b] text-[10px]">
+              ▾
             </div>
           </div>
 
-          {/* Quick Transfer */}
-          <TransferDialog onTransfer={() => {
-            mutate('/transactions');
-            mutate('/finance/summary');
-            mutate('/accounts');
-          }}>
-            <Button 
-              variant="outline" 
-              className="w-full md:w-auto h-9 sm:h-10 px-3 sm:px-3.5 rounded-xl border-[#2a323a] bg-[#14181c] hover:bg-[#1a2026] text-[#8d9590] hover:text-[#f4f6f2] text-xs font-semibold gap-1.5 cursor-pointer shadow-sm flex items-center justify-center"
+          <TransferDialog
+            onTransfer={() => {
+              mutate("/transactions");
+              mutate("/finance/summary");
+              mutate("/accounts");
+            }}
+          >
+            <Button
+              variant="outline"
+              className="h-9 sm:h-9.5 px-3 sm:px-3.5 rounded-full border-[#e4ebe7] bg-white hover:bg-[#f1f5f3] text-[#334155] text-[11px] sm:text-xs font-medium gap-1.5 cursor-pointer shadow-[0_1px_4px_rgba(15,23,42,0.03)]"
             >
-              <span>⇄ Transfer</span>
+              <ArrowLeftRight className="w-3.5 h-3.5" />
+              <span>Transfer</span>
             </Button>
           </TransferDialog>
 
-          {/* Add Transaction */}
-          <AddTransactionDialog onAdd={() => {
-            mutate('/transactions');
-            mutate('/finance/summary');
-            mutate('/accounts');
-          }}>
-            <Button className="col-span-2 md:col-span-1 primary !bg-[#b7ff45] hover:!bg-[#c8ff5e] !text-[#10130f] !border-[#b7ff45] h-9.5 sm:h-10 px-4 rounded-xl font-bold !text-[13px] sm:!text-[15px] border-0 shadow-[0_2px_14px_rgba(183,255,69,0.3)] hover:shadow-[0_4px_22px_rgba(183,255,69,0.45)] active:scale-[0.98] transition-all flex items-center justify-center gap-2 cursor-pointer w-full md:w-auto">
-              <span className="font-extrabold text-base leading-none">⊕</span>
-              <span className="font-bold tracking-tight">Add Transaction</span>
+          <AddTransactionDialog
+            onAdd={() => {
+              mutate("/transactions");
+              mutate("/finance/summary");
+              mutate("/accounts");
+            }}
+          >
+            <Button className="w-full lg:w-auto h-9 sm:h-9.5 px-3.5 sm:px-4 rounded-full bg-[#109958] hover:bg-[#0d854b] text-white text-[11px] sm:text-xs font-medium gap-1.5 cursor-pointer shadow-xs border-0 justify-center">
+              <Plus className="w-3.5 h-3.5 shrink-0" />
+              <span className="truncate">Add Transaction</span>
             </Button>
           </AddTransactionDialog>
+
+          {/* Desktop-only Bell & Avatar */}
+          <Link
+            href="/dashboard/tasks"
+            title="Pending Tasks"
+            className="hidden lg:flex relative w-9.5 h-9.5 rounded-full bg-white border border-[#e4ebe7] hover:border-[#cbd5e1] items-center justify-center text-[#475569] shadow-[0_1px_4px_rgba(15,23,42,0.03)] transition-colors"
+          >
+            <Bell className="w-4 h-4" />
+            {pendingTaskCount > 0 && (
+              <span className="absolute top-1.5 right-2 w-2 h-2 rounded-full bg-[#ef4444] ring-2 ring-white" />
+            )}
+          </Link>
+
+          <Link
+            href="/dashboard/settings"
+            className="hidden lg:flex w-9.5 h-9.5 rounded-full bg-[#109958] text-white items-center justify-center font-semibold text-sm shadow-xs"
+            title="Account Settings"
+          >
+            {firstName.charAt(0).toUpperCase()}
+          </Link>
         </div>
       </div>
 
-      {/* 2. HERO SUMMARY STAT CARDS (5-CARD EXECUTIVE STRIP) */}
-      <div className="grid grid-cols-2 md:grid-cols-5 gap-2 sm:gap-2.5">
-        
-        {/* Net Worth (Hero card spanning full width on mobile) */}
-        <Link 
-          href="/dashboard/accounts" 
-          className="col-span-2 md:col-span-1 group bg-[#15191d] hover:bg-[#1a2026] border border-[#242b31] hover:border-[#38434c] rounded-xl p-3 sm:p-3.5 transition-all shadow-sm hover:shadow-md flex flex-col justify-between"
+      {/* 2. 5 PASTEL KPI CARDS */}
+      <div className="grid grid-cols-2 md:grid-cols-5 gap-2.5 sm:gap-3.5">
+        {/* Net Worth */}
+        <Link
+          href="/dashboard/accounts"
+          className="col-span-2 md:col-span-1 relative overflow-hidden rounded-2xl bg-gradient-to-br from-[#e7f7ee] via-[#dff4e9] to-[#d2efe0] p-3.5 sm:p-4 transition-all hover:shadow-md flex flex-col justify-between min-h-[108px] sm:min-h-[122px]"
         >
-          <div className="flex items-center justify-between mb-1.5 sm:mb-2">
-            <div className="flex items-center gap-2">
-              <span className="text-xs font-semibold text-[#8d9590] group-hover:text-white transition-colors">Net Worth</span>
-              <span className="text-[10px] text-[#717874] font-medium hidden xs:inline">• Total Equity</span>
-            </div>
-            <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-lg sm:rounded-xl bg-[#182335] text-[#70a7ff] border border-[#24354f] flex items-center justify-center shrink-0">
-              <TrendingUp className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
-            </div>
-          </div>
-          <div>
-            <div className="text-xl sm:text-2xl font-extrabold text-[#70a7ff] tracking-tight">
+          <img src="/icons_3d/networth.png" alt="Net Worth" className="w-8 h-8 object-contain" />
+          <div className="mt-2.5 relative z-10">
+            <span className="text-xs font-medium text-[#334155]">Net Worth</span>
+            <div className="text-xl lg:text-[22px] font-semibold text-[#111827] tracking-tight mt-0.5 truncate">
               {formatCurrency(summary.net_worth)}
             </div>
-            <div className="flex items-center justify-between text-[10px] sm:text-[11px] text-[#717874] mt-1 font-medium">
-              <span>Assets − Liabilities</span>
-              <span className="text-[#8d9590] group-hover:text-white transition-colors">›</span>
-            </div>
+            {netWorthDeltaPct !== null && (
+              <div className="text-[11px] font-medium text-[#0f8a52] mt-1">
+                {netWorthDeltaPct >= 0 ? "↑ +" : "↓ "}
+                {netWorthDeltaPct.toFixed(1)}% vs last month
+              </div>
+            )}
           </div>
+          <svg
+            className="pointer-events-none absolute bottom-0 right-0 w-24 h-11 text-[#109958]/18"
+            viewBox="0 0 100 44"
+            fill="none"
+          >
+            <path d="M0 38 Q22 36 38 22 T72 16 T100 4 L100 44 L0 44 Z" fill="currentColor" />
+          </svg>
         </Link>
 
         {/* Liquid Balance */}
-        <Link 
-          href="/dashboard/accounts" 
-          className="col-span-1 group bg-[#15191d] hover:bg-[#1a2026] border border-[#242b31] hover:border-[#38434c] rounded-xl p-2.5 sm:p-3.5 transition-all shadow-sm hover:shadow-md flex flex-col justify-between min-w-0"
+        <Link
+          href="/dashboard/accounts"
+          className="col-span-1 rounded-2xl bg-gradient-to-br from-[#edf4fe] to-[#e2edfd] p-3.5 sm:p-4 transition-all hover:shadow-md flex flex-col justify-between min-h-[104px] sm:min-h-[122px] min-w-0"
         >
-          <div className="flex items-center justify-between mb-1.5 sm:mb-2">
-            <span className="text-[11px] sm:text-xs font-semibold text-[#8d9590] group-hover:text-white transition-colors truncate">Liquid Balance</span>
-            <div className="w-6 h-6 sm:w-8 sm:h-8 rounded-lg sm:rounded-xl bg-[#14261b] text-[#12b76a] border border-[#233f2b] flex items-center justify-center shrink-0">
-              <Wallet className="w-3 h-3 sm:w-4 sm:h-4" />
-            </div>
-          </div>
-          <div className="min-w-0">
-            <div className="text-base sm:text-xl lg:text-2xl font-extrabold text-[#f4f6f2] tracking-tight truncate">
+          <img src="/icons_3d/liquid.png" alt="Liquid Balance" className="w-7 h-7 sm:w-8 sm:h-8 object-contain" />
+          <div className="mt-2 min-w-0">
+            <span className="text-[11px] sm:text-xs font-medium text-[#334155] block truncate">Liquid Balance</span>
+            <div className="text-base sm:text-lg lg:text-[21px] font-semibold text-[#111827] tracking-tight mt-0.5 truncate">
               {formatCurrency(summary.liquid_balance)}
-            </div>
-            <div className="flex items-center justify-between text-[10px] sm:text-[11px] text-[#717874] mt-1 font-medium">
-              <span className="truncate">Cash & Bank</span>
-              <span className="text-[#8d9590] group-hover:text-white transition-colors shrink-0 ml-1">›</span>
             </div>
           </div>
         </Link>
 
-        {/* Total Invested */}
-        <Link 
-          href="/dashboard/accounts" 
-          className="col-span-1 group bg-[#15191d] hover:bg-[#1a2026] border border-[#242b31] hover:border-[#38434c] rounded-xl p-2.5 sm:p-3.5 transition-all shadow-sm hover:shadow-md flex flex-col justify-between min-w-0"
+        {/* Invested */}
+        <Link
+          href="/dashboard/accounts"
+          className="col-span-1 rounded-2xl bg-gradient-to-br from-[#f3edfe] to-[#eae1fd] p-3.5 sm:p-4 transition-all hover:shadow-md flex flex-col justify-between min-h-[104px] sm:min-h-[122px] min-w-0"
         >
-          <div className="flex items-center justify-between mb-1.5 sm:mb-2">
-            <span className="text-[11px] sm:text-xs font-semibold text-[#8d9590] group-hover:text-white transition-colors truncate">Invested</span>
-            <div className="w-6 h-6 sm:w-8 sm:h-8 rounded-lg sm:rounded-xl bg-[#1a2034] text-[#818cf8] border border-[#283250] flex items-center justify-center shrink-0">
-              <LineChartIcon className="w-3 h-3 sm:w-4 sm:h-4" />
-            </div>
-          </div>
-          <div className="min-w-0">
-            <div className="text-base sm:text-xl lg:text-2xl font-extrabold text-[#818cf8] tracking-tight truncate">
+          <img src="/icons_3d/invested.png" alt="Invested" className="w-7 h-7 sm:w-8 sm:h-8 object-contain" />
+          <div className="mt-2 min-w-0">
+            <span className="text-[11px] sm:text-xs font-medium text-[#334155] block truncate">Invested</span>
+            <div className="text-base sm:text-lg lg:text-[21px] font-semibold text-[#111827] tracking-tight mt-0.5 truncate">
               {formatCurrency(summary.total_invested)}
-            </div>
-            <div className="flex items-center justify-between text-[10px] sm:text-[11px] text-[#717874] mt-1 font-medium">
-              <span className="truncate">Stocks & SIPs</span>
-              <span className="text-[#8d9590] group-hover:text-white transition-colors shrink-0 ml-1">›</span>
             </div>
           </div>
         </Link>
 
         {/* Owed to You */}
-        <Link 
-          href="/dashboard/accounts" 
-          className="col-span-1 group bg-[#15191d] hover:bg-[#1a2026] border border-[#242b31] hover:border-[#38434c] rounded-xl p-2.5 sm:p-3.5 transition-all shadow-sm hover:shadow-md flex flex-col justify-between min-w-0"
+        <Link
+          href="/dashboard/accounts"
+          className="col-span-1 rounded-2xl bg-gradient-to-br from-[#fef5e7] to-[#fdecd3] p-3.5 sm:p-4 transition-all hover:shadow-md flex flex-col justify-between min-h-[104px] sm:min-h-[122px] min-w-0"
         >
-          <div className="flex items-center justify-between mb-1.5 sm:mb-2">
-            <span className="text-[11px] sm:text-xs font-semibold text-[#8d9590] group-hover:text-white transition-colors truncate">Owed to You</span>
-            <div className="w-6 h-6 sm:w-8 sm:h-8 rounded-lg sm:rounded-xl bg-[#2a2018] text-[#f2a51a] border border-[#443324] flex items-center justify-center shrink-0">
-              <Users className="w-3 h-3 sm:w-4 sm:h-4" />
-            </div>
-          </div>
-          <div className="min-w-0">
-            <div className="text-base sm:text-xl lg:text-2xl font-extrabold text-[#f2a51a] tracking-tight truncate">
+          <img src="/icons_3d/owed.png" alt="Owed to You" className="w-7 h-7 sm:w-8 sm:h-8 object-contain" />
+          <div className="mt-2 min-w-0">
+            <span className="text-[11px] sm:text-xs font-medium text-[#334155] block truncate">Owed to You</span>
+            <div className="text-base sm:text-lg lg:text-[21px] font-semibold text-[#111827] tracking-tight mt-0.5 truncate">
               {formatCurrency(summary.total_owed_to_me)}
-            </div>
-            <div className="flex items-center justify-between text-[10px] sm:text-[11px] text-[#717874] mt-1 font-medium">
-              <span className="truncate">Split Clears</span>
-              <span className="text-[#8d9590] group-hover:text-white transition-colors shrink-0 ml-1">›</span>
             </div>
           </div>
         </Link>
 
         {/* Total Debt */}
-        <Link 
-          href="/dashboard/accounts" 
-          className="col-span-1 group bg-[#15191d] hover:bg-[#1a2026] border border-[#242b31] hover:border-[#38434c] rounded-xl p-2.5 sm:p-3.5 transition-all shadow-sm hover:shadow-md flex flex-col justify-between min-w-0"
+        <Link
+          href="/dashboard/accounts"
+          className="col-span-1 rounded-2xl bg-gradient-to-br from-[#fdeeee] to-[#fbdcdc] p-3.5 sm:p-4 transition-all hover:shadow-md flex flex-col justify-between min-h-[104px] sm:min-h-[122px] min-w-0"
         >
-          <div className="flex items-center justify-between mb-1.5 sm:mb-2">
-            <span className="text-[11px] sm:text-xs font-semibold text-[#8d9590] group-hover:text-white transition-colors truncate">Total Debt</span>
-            <div className="w-6 h-6 sm:w-8 sm:h-8 rounded-lg sm:rounded-xl bg-[#2e191b] text-[#f0444f] border border-[#482427] flex items-center justify-center shrink-0">
-              <CreditCard className="w-3 h-3 sm:w-4 sm:h-4" />
-            </div>
-          </div>
-          <div className="min-w-0">
-            <div className="text-base sm:text-xl lg:text-2xl font-extrabold text-[#f0444f] tracking-tight truncate">
+          <img src="/icons_3d/debt.png" alt="Total Debt" className="w-7 h-7 sm:w-8 sm:h-8 object-contain" />
+          <div className="mt-2 min-w-0">
+            <span className="text-[11px] sm:text-xs font-medium text-[#334155] block truncate">Total Debt</span>
+            <div className="text-base sm:text-lg lg:text-[21px] font-semibold text-[#111827] tracking-tight mt-0.5 truncate">
               {formatCurrency(totalDebt)}
-            </div>
-            <div className="flex items-center justify-between text-[10px] sm:text-[11px] text-[#717874] mt-1 font-medium">
-              <span className="truncate">Liabilities</span>
-              <span className="text-[#8d9590] group-hover:text-white transition-colors shrink-0 ml-1">›</span>
             </div>
           </div>
         </Link>
       </div>
 
-      {/* 3. MONTHLY CASH FLOW & SAVINGS PULSE BAR */}
-      <div className="bg-[#15191d] border border-[#252c32] rounded-xl p-3 sm:p-4 shadow-sm">
-        <div className="flex items-center justify-between gap-2 pb-2.5 border-b border-[#22292f]">
-          <div className="flex items-center gap-1.5 sm:gap-2 min-w-0">
-            <Sparkles className="w-4 h-4 text-[#b7ff45] shrink-0" />
-            <h3 className="text-xs sm:text-sm font-bold text-[#f4f6f2] truncate">
-              Monthly Cash Flow Health
-            </h3>
-            <span className="text-[10px] sm:text-xs text-[#8d9590] font-normal hidden xs:inline truncate">
-              ({format(new Date(selectedMonth + '-01'), 'MMM yyyy')})
-            </span>
-          </div>
-
-          {/* Savings Rate Badge */}
-          <div className="flex items-center gap-1.5 shrink-0">
-            <span className="text-[11px] text-[#8d9590] hidden sm:inline">Savings Rate:</span>
-            <span className={`px-2 py-0.5 rounded-full text-[11px] sm:text-xs font-bold border ${
-              Number(savingsRateNum) >= 30 
-                ? 'bg-[#182a1d] text-[#12b76a] border-[#294530]' 
-                : Number(savingsRateNum) > 0 
-                ? 'bg-[#2d2516] text-[#f2a51a] border-[#4b3c22]' 
-                : 'bg-[#2d181a] text-[#f0444f] border-[#492225]'
-            }`}>
-              {savingsRateNum}%
-            </span>
-          </div>
-        </div>
-
-        {/* 4 Micro Metrics */}
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-2 sm:gap-2.5 pt-2 sm:pt-2.5">
-          <div className="min-w-0">
-            <span className="text-[10px] sm:text-[11px] text-[#8d9590] uppercase font-semibold tracking-wider block truncate">Income</span>
-            <div className="text-sm sm:text-base md:text-lg font-bold text-[#12b76a] mt-0.5 flex items-center gap-1 truncate">
-              <ArrowUpRight className="w-3.5 h-3.5 shrink-0" />
-              <span className="truncate">{formatCurrency(currentMonthData.income || 0)}</span>
-            </div>
-          </div>
-
-          <div className="min-w-0">
-            <span className="text-[10px] sm:text-[11px] text-[#8d9590] uppercase font-semibold tracking-wider block truncate">Expenses</span>
-            <div className="text-sm sm:text-base md:text-lg font-bold text-[#f0444f] mt-0.5 flex items-center gap-1 truncate">
-              <ArrowDownRight className="w-3.5 h-3.5 shrink-0" />
-              <span className="truncate">{formatCurrency(currentMonthData.expense || 0)}</span>
-            </div>
-          </div>
-
-          <div className="min-w-0">
-            <span className="text-[10px] sm:text-[11px] text-[#8d9590] uppercase font-semibold tracking-wider block truncate">Net Saved</span>
-            <div className={`text-sm sm:text-base md:text-lg font-bold mt-0.5 truncate ${currentMonthSavingsNum >= 0 ? 'text-[#12b76a]' : 'text-[#f0444f]'}`}>
-              {currentMonthSavingsNum >= 0 ? '+' : ''}{formatCurrency(currentMonthSavingsNum || 0)}
-            </div>
-          </div>
-
-          <div className="min-w-0">
-            <span className="text-[10px] sm:text-[11px] text-[#8d9590] uppercase font-semibold tracking-wider block truncate">Daily Burn</span>
-            <div className="text-sm sm:text-base md:text-lg font-bold text-[#f4f6f2] mt-0.5 truncate">
-              {formatCurrency(avgDailySpending || 0)}
-              <span className="text-[9px] sm:text-[10px] text-[#717874] font-normal ml-0.5">/day</span>
-            </div>
-          </div>
-        </div>
-
-        {/* Footnote Context */}
-        <div className="mt-2.5 pt-2 border-t border-[#20262b] flex flex-col sm:flex-row sm:items-center justify-between text-[11px] sm:text-xs text-[#8d9590] gap-1 sm:gap-2">
-          <div className="flex items-center gap-1.5 truncate">
-            <span className="w-1.5 h-1.5 rounded-full bg-[#f2a51a] shrink-0" />
-            <span className="truncate">Largest: <b className="text-[#f4f6f2]">{largestExpense.description || 'None'}</b> ({formatCurrency(largestExpense.amount || 0)})</span>
-          </div>
-          <div className="flex items-center gap-1.5 truncate">
-            <span className="w-1.5 h-1.5 rounded-full bg-[#70a7ff] shrink-0" />
-            <span className="truncate">Top: <b className="text-[#f4f6f2]">{mostFreqCategory}</b> • Avg: {formatCurrency(avgTxSize || 0)}</span>
-          </div>
-        </div>
-      </div>
-
-      {/* 4. CHARTS ROW: 2-COLUMN BALANCED LAYOUT */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-3">
-        
-        {/* Left: Trend Graph (Liquid Balance or Net Worth Toggle) */}
-        <div className="lg:col-span-7 bg-[#15191d] border border-[#252c32] rounded-xl p-3.5 sm:p-4 shadow-sm flex flex-col justify-between overflow-hidden">
+      {/* 3. MIDDLE ROW: MONTHLY CASH FLOW HEALTH + EXPENSES BY CATEGORY */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
+        {/* Left: Monthly Cash Flow Health + Trajectory */}
+        <div className="lg:col-span-7 bg-white border border-[#e7eeea] rounded-2xl p-4 sm:p-5 shadow-[0_2px_16px_rgba(15,23,42,0.03)] flex flex-col justify-between">
           <div>
-            {/* Header with Switcher Tabs */}
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 mb-2.5">
-              <div>
-                <span className="text-xs font-semibold text-[#8d9590] uppercase tracking-wider block">Portfolio Trajectory</span>
-                <div className="text-2xl font-extrabold text-[#f4f6f2] mt-0.5">
-                  {trendTab === "liquid" 
-                    ? formatCurrency(summary.liquid_balance) 
-                    : formatCurrency(summary.net_worth)}
+            <div className="flex items-center justify-between gap-2 mb-4">
+              <div className="flex items-center gap-2 min-w-0">
+                <div className="w-7 h-7 rounded-lg bg-[#e3f6eb] text-[#109958] flex items-center justify-center shrink-0">
+                  <Activity className="w-4 h-4" />
                 </div>
+                <h2 className="text-sm sm:text-[15px] font-semibold text-[#111827] truncate">Monthly Cash Flow Health</h2>
               </div>
 
-              {/* Segmented Pill Switcher */}
-              <div className="flex items-center bg-[#13171a] p-1 rounded-xl border border-[#242b30] w-full sm:w-auto">
+              <div className="flex items-center bg-[#f6f9f7] p-0.5 rounded-full border border-[#e4ebe7] shrink-0">
                 <button
+                  type="button"
                   onClick={() => setTrendTab("liquid")}
-                  className={`flex-1 sm:flex-initial text-center px-3 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
-                    trendTab === "liquid" 
-                      ? 'bg-[#222c23] text-[#b7ff45] border border-[#3e5239] shadow-xs' 
-                      : 'text-[#8d9590] hover:text-white'
+                  className={`px-2 sm:px-2.5 py-1 rounded-full text-[10px] sm:text-[11px] font-medium transition-all cursor-pointer ${
+                    trendTab === "liquid"
+                      ? "bg-[#109958] text-white"
+                      : "text-[#64748b] hover:text-[#111827]"
                   }`}
                 >
                   Liquid Cash
                 </button>
                 <button
+                  type="button"
                   onClick={() => setTrendTab("networth")}
-                  className={`flex-1 sm:flex-initial text-center px-3 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
-                    trendTab === "networth" 
-                      ? 'bg-[#182335] text-[#70a7ff] border border-[#24354f] shadow-xs' 
-                      : 'text-[#8d9590] hover:text-white'
+                  className={`px-2 sm:px-2.5 py-1 rounded-full text-[10px] sm:text-[11px] font-medium transition-all cursor-pointer ${
+                    trendTab === "networth"
+                      ? "bg-[#109958] text-white"
+                      : "text-[#64748b] hover:text-[#111827]"
                   }`}
                 >
                   Net Worth
                 </button>
               </div>
             </div>
+
+            {/* Health Ring + Income / Expenses / Net Saved */}
+            <div className="flex flex-col sm:grid sm:grid-cols-4 items-center gap-4 pb-2">
+              {/* Circular Gauge */}
+              <div className="flex items-center justify-center sm:justify-start">
+                <div className="relative w-[84px] h-[84px] sm:w-[88px] sm:h-[88px] shrink-0 flex items-center justify-center">
+                  <svg className="w-full h-full -rotate-90" viewBox="0 0 88 88">
+                    <circle
+                      cx="44"
+                      cy="44"
+                      r={gaugeRadius}
+                      stroke="#e6f4ec"
+                      strokeWidth="8.5"
+                      fill="none"
+                    />
+                    <circle
+                      cx="44"
+                      cy="44"
+                      r={gaugeRadius}
+                      stroke="#109958"
+                      strokeWidth="8.5"
+                      strokeLinecap="round"
+                      fill="none"
+                      strokeDasharray={gaugeCirc}
+                      strokeDashoffset={gaugeOffset}
+                    />
+                  </svg>
+                  <div className="absolute inset-0 flex flex-col items-center justify-center text-center">
+                    <span className="text-[17px] font-semibold text-[#111827] leading-none">{healthScore}%</span>
+                    <span className="text-[10px] font-medium text-[#109958] mt-1">{healthLabel}</span>
+                  </div>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-3 sm:contents gap-2.5 w-full text-center sm:text-left">
+                {/* Income */}
+                <div className="min-w-0">
+                  <span className="text-[11px] sm:text-xs text-[#64748b] block">Income</span>
+                  <div className="text-sm sm:text-lg font-semibold text-[#111827] mt-0.5 truncate">
+                    {formatCurrency(currentMonthData.income || 0)}
+                  </div>
+                  {incomeDeltaPct !== null && (
+                    <span
+                      className={`text-[10px] sm:text-[11px] font-medium inline-flex items-center gap-0.5 mt-0.5 ${
+                        incomeDeltaPct >= 0 ? "text-[#109958]" : "text-[#ef4444]"
+                      }`}
+                    >
+                      <ArrowUpRight className="w-3 h-3" />
+                      {incomeDeltaPct >= 0 ? "+" : ""}
+                      {incomeDeltaPct.toFixed(1)}%
+                    </span>
+                  )}
+                </div>
+
+                {/* Expenses */}
+                <div className="min-w-0">
+                  <span className="text-[11px] sm:text-xs text-[#64748b] block">Expenses</span>
+                  <div className="text-sm sm:text-lg font-semibold text-[#111827] mt-0.5 truncate">
+                    {formatCurrency(currentMonthData.expense || 0)}
+                  </div>
+                  {expenseDeltaPct !== null && (
+                    <span
+                      className={`text-[10px] sm:text-[11px] font-medium inline-flex items-center gap-0.5 mt-0.5 ${
+                        expenseDeltaPct <= 0 ? "text-[#109958]" : "text-[#ef4444]"
+                      }`}
+                    >
+                      <ArrowDownRight className="w-3 h-3" />
+                      {expenseDeltaPct >= 0 ? "+" : ""}
+                      {expenseDeltaPct.toFixed(1)}%
+                    </span>
+                  )}
+                </div>
+
+                {/* Net Saved */}
+                <div className="min-w-0">
+                  <span className="text-[11px] sm:text-xs text-[#64748b] block">Net Saved</span>
+                  <div
+                    className={`text-sm sm:text-lg font-semibold mt-0.5 truncate ${
+                      currentMonthSavingsNum >= 0 ? "text-[#109958]" : "text-[#ef4444]"
+                    }`}
+                  >
+                    {currentMonthSavingsNum >= 0 ? "+" : ""}
+                    {formatCurrency(currentMonthSavingsNum || 0)}
+                  </div>
+                </div>
+              </div>
+            </div>
           </div>
 
-          {/* Area Chart Container */}
-          <div className="h-[220px] w-full pt-1.5">
+          {/* Seamless Trajectory AreaChart */}
+          <div className="h-[168px] w-full pt-2">
             {trendTab === "liquid" ? (
               liquidBalanceChartData && liquidBalanceChartData.length > 0 ? (
                 <ResponsiveContainer width="100%" height="100%">
-                  <AreaChart data={liquidBalanceChartData} margin={{ top: 10, right: 10, left: 0, bottom: 0 }}>
+                  <AreaChart data={liquidBalanceChartData} margin={{ top: 8, right: 6, left: 6, bottom: 0 }}>
                     <defs>
-                      <linearGradient id="colorLiquid" x1="0" y1="0" x2="0" y2="1">
-                        <stop offset="0%" stopColor="#12b76a" stopOpacity={0.25} />
-                        <stop offset="100%" stopColor="#12b76a" stopOpacity={0.0} />
+                      <linearGradient id="colorLiquidLight" x1="0" y1="0" x2="0" y2="1">
+                        <stop offset="0%" stopColor="#109958" stopOpacity={0.26} />
+                        <stop offset="100%" stopColor="#109958" stopOpacity={0.02} />
                       </linearGradient>
                     </defs>
-                    <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#1f262b" />
-                    <XAxis 
-                      dataKey="date" 
-                      stroke="#717874" 
-                      tick={{ fill: '#717874' }} 
-                      fontSize={11} 
-                      tickLine={false} 
-                      axisLine={false} 
+                    <XAxis
+                      dataKey="date"
+                      stroke="#94a3b8"
+                      tick={{ fill: "#64748b" }}
+                      fontSize={10}
+                      tickLine={false}
+                      axisLine={false}
+                      minTickGap={24}
                       tickFormatter={(val) => {
-                        try { return format(new Date(val), 'MMM d'); } catch { return ''; }
-                      }} 
+                        try {
+                          return format(new Date(val), "MMM d");
+                        } catch {
+                          return "";
+                        }
+                      }}
                     />
-                    <YAxis 
-                      stroke="#717874" 
-                      tick={{ fill: '#717874' }} 
-                      fontSize={10} 
-                      tickLine={false} 
-                      axisLine={false} 
-                      tickFormatter={(value) => formatCompactCurrency(value)} 
-                      width={48} 
-                    />
-                    <Tooltip 
+                    <YAxis hide domain={["auto", "auto"]} />
+                    <Tooltip
                       content={
-                        <CustomChartTooltip 
-                          mode="liquid" 
-                          currency={user?.currency} 
-                          accounts={summary?.accounts?.filter(a => ['savings', 'cash'].includes(a.type))} 
+                        <CustomChartTooltip
+                          mode="liquid"
+                          currency={currencyCode}
+                          accounts={summary?.accounts?.filter((a) => ["savings", "cash"].includes(a.type))}
                         />
-                      } 
-                      cursor={{ stroke: '#2e3842', strokeWidth: 1 }} 
+                      }
+                      cursor={{ stroke: "#cbd5e1", strokeWidth: 1 }}
                     />
-                    <Area 
-                      type="monotone" 
-                      dataKey="balance" 
-                      name="Liquid Balance" 
-                      stroke="#12b76a" 
-                      strokeWidth={2.5} 
-                      fillOpacity={1} 
-                      fill="url(#colorLiquid)" 
+                    <Area
+                      type="monotone"
+                      dataKey="balance"
+                      name="Liquid Balance"
+                      stroke="#109958"
+                      strokeWidth={2}
+                      fillOpacity={1}
+                      fill="url(#colorLiquidLight)"
                     />
                   </AreaChart>
                 </ResponsiveContainer>
               ) : (
-                <div className="h-full flex items-center justify-center text-xs text-[#8d9590]">No balance history recorded</div>
+                <div className="h-full flex items-center justify-center text-xs text-[#64748b]">
+                  No balance history recorded
+                </div>
               )
+            ) : summary.balance_history && summary.balance_history.length > 0 ? (
+              <ResponsiveContainer width="100%" height="100%">
+                <AreaChart data={summary.balance_history} margin={{ top: 8, right: 6, left: 6, bottom: 0 }}>
+                  <defs>
+                    <linearGradient id="colorNetWorthLight" x1="0" y1="0" x2="0" y2="1">
+                      <stop offset="0%" stopColor="#3b82f6" stopOpacity={0.24} />
+                      <stop offset="100%" stopColor="#3b82f6" stopOpacity={0.02} />
+                    </linearGradient>
+                  </defs>
+                  <XAxis
+                    dataKey="date"
+                    stroke="#94a3b8"
+                    tick={{ fill: "#64748b" }}
+                    fontSize={10}
+                    tickLine={false}
+                    axisLine={false}
+                    minTickGap={24}
+                    tickFormatter={(val) => {
+                      try {
+                        return format(new Date(val), "MMM d");
+                      } catch {
+                        return "";
+                      }
+                    }}
+                  />
+                  <YAxis hide domain={["auto", "auto"]} />
+                  <Tooltip
+                    content={<CustomChartTooltip mode="networth" currency={currencyCode} />}
+                    cursor={{ stroke: "#cbd5e1", strokeWidth: 1 }}
+                  />
+                  <Area
+                    type="monotone"
+                    dataKey="networth"
+                    stroke="#3b82f6"
+                    strokeWidth={2}
+                    fillOpacity={1}
+                    fill="url(#colorNetWorthLight)"
+                  />
+                </AreaChart>
+              </ResponsiveContainer>
             ) : (
-              summary.balance_history && summary.balance_history.length > 0 ? (
-                <ResponsiveContainer width="100%" height="100%">
-                  <AreaChart data={summary.balance_history} margin={{ top: 10, right: 10, left: 0, bottom: 0 }}>
-                    <defs>
-                      <linearGradient id="colorNetWorth" x1="0" y1="0" x2="0" y2="1">
-                        <stop offset="0%" stopColor="#3985f5" stopOpacity={0.25} />
-                        <stop offset="100%" stopColor="#3985f5" stopOpacity={0.0} />
-                      </linearGradient>
-                    </defs>
-                    <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#1f262b" />
-                    <XAxis 
-                      dataKey="date" 
-                      stroke="#717874" 
-                      tick={{ fill: '#717874' }} 
-                      fontSize={11} 
-                      tickLine={false} 
-                      axisLine={false} 
-                      tickFormatter={(val) => {
-                        try { return format(new Date(val), 'MMM d'); } catch { return ''; }
-                      }} 
-                    />
-                    <YAxis 
-                      stroke="#717874" 
-                      tick={{ fill: '#717874' }} 
-                      fontSize={10} 
-                      tickLine={false} 
-                      axisLine={false} 
-                      tickFormatter={(value) => formatCompactCurrency(value)} 
-                      width={48} 
-                    />
-                    <Tooltip 
-                      content={<CustomChartTooltip mode="networth" currency={user?.currency} />} 
-                      cursor={{ stroke: '#2e3842', strokeWidth: 1 }} 
-                    />
-                    <Area 
-                      type="monotone" 
-                      dataKey="networth" 
-                      stroke="#3985f5" 
-                      strokeWidth={2.5} 
-                      fillOpacity={1} 
-                      fill="url(#colorNetWorth)" 
-                    />
-                  </AreaChart>
-                </ResponsiveContainer>
-              ) : (
-                <div className="h-full flex items-center justify-center text-xs text-[#8d9590]">No net worth history recorded</div>
-              )
+              <div className="h-full flex items-center justify-center text-xs text-[#64748b]">
+                No net worth history recorded
+              </div>
             )}
           </div>
         </div>
 
-        {/* Right: Expenses by Category Donut */}
-        <div className="lg:col-span-5 bg-[#15191d] border border-[#252c32] rounded-xl p-3.5 sm:p-4 shadow-sm flex flex-col justify-between overflow-hidden">
-          <div className="flex items-center justify-between mb-1.5">
+        {/* Right: Expenses by Category */}
+        <div className="lg:col-span-5 bg-white border border-[#e7eeea] rounded-2xl p-5 shadow-[0_2px_16px_rgba(15,23,42,0.03)] flex flex-col justify-between">
+          <div className="flex items-center justify-between mb-2">
             <div className="flex items-center gap-2">
-              <PieChartIcon className="w-4 h-4 text-[#ff5a5f]" />
-              <h3 className="text-sm font-bold text-[#f4f6f2]">Expenses by Category</h3>
+              <div className="w-7 h-7 rounded-lg bg-[#e8f1fe] text-[#3b82f6] flex items-center justify-center">
+                <PieChartIcon className="w-4 h-4" />
+              </div>
+              <h2 className="text-[15px] font-semibold text-[#111827]">Expenses by Category</h2>
             </div>
-            <span className="text-xs text-[#8d9590] font-medium">
-              Total: {formatCurrency(currentMonthData.expense || 0)}
-            </span>
           </div>
 
           {categoryExpenses.length === 0 ? (
-            <div className="h-[220px] flex flex-col items-center justify-center text-center p-4 text-[#8d9590]">
-              <div className="w-9 h-9 rounded-xl bg-[#1c2228] flex items-center justify-center mb-1.5 text-[#717874]">
-                <PieChartIcon className="w-4 h-4" />
+            <div className="h-[230px] flex flex-col items-center justify-center text-center p-4 text-[#64748b]">
+              <div className="w-10 h-10 rounded-xl bg-[#f1f5f3] flex items-center justify-center mb-2 text-[#94a3b8]">
+                <PieChartIcon className="w-5 h-5" />
               </div>
-              <span className="text-xs font-semibold text-[#f4f6f2]">No expenses in this month</span>
+              <span className="text-xs font-medium text-[#111827]">No expenses in this month</span>
               <span className="text-[11px] mt-0.5">Switch to an earlier month to see category breakdown.</span>
             </div>
           ) : (
-            <div className="flex flex-col sm:flex-row items-center justify-between gap-3 py-1">
+            <div className="flex flex-col sm:flex-row items-center justify-between gap-4 my-auto py-2">
               {/* Donut Chart */}
-              <div className="relative w-36 h-36 shrink-0">
+              <div className="relative w-[154px] h-[154px] shrink-0">
                 <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none">
-                  <span className="text-xs text-[#8d9590] uppercase font-semibold text-[10px]">Total</span>
-                  <span className="text-sm font-extrabold text-white tracking-tight">
+                  <span className="text-[11px] text-[#64748b] font-medium">Total</span>
+                  <span className="text-[15px] font-semibold text-[#111827] tracking-tight">
                     {formatCurrency(currentMonthData.expense || 0)}
                   </span>
                 </div>
                 <ResponsiveContainer width="100%" height="100%">
                   <PieChart>
-                    <Pie 
-                      data={categoryExpenses} 
-                      cx="50%" 
-                      cy="50%" 
-                      innerRadius={48} 
-                      outerRadius={68} 
-                      paddingAngle={2.5} 
-                      dataKey="amount" 
+                    <Pie
+                      data={categoryExpenses}
+                      cx="50%"
+                      cy="50%"
+                      innerRadius={48}
+                      outerRadius={73}
+                      paddingAngle={2}
+                      dataKey="amount"
                       stroke="none"
                     >
                       {categoryExpenses.map((_, index) => (
@@ -855,28 +922,30 @@ export default function DashboardPage() {
                 </ResponsiveContainer>
               </div>
 
-              {/* Category Legend List */}
-              <div className="flex-1 w-full max-h-[170px] overflow-y-auto scrollbar-none space-y-1.5 pr-1">
+              {/* Aligned Category Legend */}
+              <div className="flex-1 w-full max-h-[215px] overflow-y-auto space-y-2 pr-1">
                 {categoryExpenses.map((entry, index) => {
-                  const percent = currentMonthData.expense > 0 
-                    ? ((entry.amount / currentMonthData.expense) * 100).toFixed(0) 
-                    : 0;
+                  const percent =
+                    currentMonthData.expense > 0
+                      ? ((entry.amount / currentMonthData.expense) * 100).toFixed(0)
+                      : 0;
 
                   return (
-                    <div key={index} className="flex items-center justify-between text-xs py-1 px-1.5 rounded-lg hover:bg-[#1c2228] transition-colors">
-                      <div className="flex items-center gap-2 min-w-0">
-                        <div 
-                          className="w-2.5 h-2.5 rounded-sm shrink-0" 
-                          style={{ backgroundColor: PIE_COLORS[index % PIE_COLORS.length] }} 
-                        />
-                        <span className="text-[#f4f6f2] font-medium truncate max-w-[110px]" title={entry.name}>
-                          {entry.name}
-                        </span>
-                      </div>
-                      <div className="flex items-center gap-2 shrink-0">
-                        <span className="text-[#8d9590] font-mono text-[11px]">{percent}%</span>
-                        <span className="font-semibold text-[#d4dad5]">{formatCurrency(entry.amount)}</span>
-                      </div>
+                    <div
+                      key={index}
+                      className="grid grid-cols-[10px_1fr_34px_auto] items-center gap-2 text-xs py-1 px-1.5 rounded-lg hover:bg-[#f6f9f7] transition-colors"
+                    >
+                      <span
+                        className="w-2.5 h-2.5 rounded-full"
+                        style={{ backgroundColor: PIE_COLORS[index % PIE_COLORS.length] }}
+                      />
+                      <span className="text-[#334155] font-medium truncate" title={entry.name}>
+                        {entry.name}
+                      </span>
+                      <span className="text-[#64748b] text-[11px] text-right">{percent}%</span>
+                      <span className="font-medium text-[#111827] text-right">
+                        {formatCurrency(entry.amount)}
+                      </span>
                     </div>
                   );
                 })}
@@ -886,36 +955,46 @@ export default function DashboardPage() {
         </div>
       </div>
 
-      {/* 5. HISTORICAL 6-MONTH TRENDS CARD */}
-      <div className="bg-[#15191d] border border-[#252c32] rounded-xl p-3.5 sm:p-4 shadow-sm overflow-hidden">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 mb-2.5">
-          <div>
-            <h3 className="text-base font-extrabold tracking-tight text-[#f4f6f2]">
-              Historical 6-Month Trends
-            </h3>
-            <p className="text-xs text-[#8d9590] mt-0.5">
-              Analyze trajectory shifts across expenses, income, net savings, and investments.
-            </p>
+      {/* 4. BOTTOM ROW: HISTORICAL 6-MONTH TRENDS */}
+      <div className="bg-white border border-[#e7eeea] rounded-2xl p-5 shadow-[0_2px_16px_rgba(15,23,42,0.03)]">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
+          <div className="flex flex-wrap items-center gap-2.5">
+            <div className="flex items-center gap-2">
+              <div className="w-7 h-7 rounded-lg bg-[#e3f6eb] text-[#109958] flex items-center justify-center">
+                <TrendingUp className="w-4 h-4" />
+              </div>
+              <h2 className="text-[15px] font-semibold text-[#111827]">Historical 6-Month Trends</h2>
+            </div>
+
+            {activeExpenseMonthsCount > 0 && (
+              <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[#fff3f3] border border-[#ffdada] text-xs">
+                <span className="text-[#64748b]">Monthly Avg Expense:</span>
+                <span className="font-semibold text-[#b91c1c] tabular-nums">
+                  {formatCurrency(monthlyAvgExpense)}
+                </span>
+                <span className="text-[#94a3b8]">({activeExpenseMonthsCount} mo)</span>
+              </div>
+            )}
           </div>
 
-          {/* Metric Switcher Tabs */}
-          <div className="w-full sm:w-auto max-w-full overflow-x-auto scrollbar-none flex items-center gap-1 bg-[#13171a] p-1 rounded-xl border border-[#242b30]">
-            {(['expense', 'income', 'savings', 'investment'] as const).map(tabKey => {
+          <div className="flex items-center gap-1.5 overflow-x-auto">
+            {(["expense", "income", "savings", "investment"] as const).map((tabKey) => {
               const isActive = historyTab === tabKey;
               const labels = {
-                expense: 'Expenses',
-                income: 'Income',
-                savings: 'Savings',
-                investment: 'Investments'
+                expense: "Expenses",
+                income: "Income",
+                savings: "Savings",
+                investment: "Investments",
               };
               return (
                 <button
                   key={tabKey}
+                  type="button"
                   onClick={() => setHistoryTab(tabKey)}
-                  className={`flex-1 sm:flex-initial px-2 sm:px-3 py-1 sm:py-1.5 rounded-lg text-[11px] sm:text-xs font-semibold transition-all cursor-pointer capitalize text-center whitespace-nowrap ${
-                    isActive 
-                      ? 'bg-[#222c23] text-[#b7ff45] border border-[#3e5239] shadow-xs' 
-                      : 'text-[#8d9590] hover:text-white'
+                  className={`px-3.5 py-1.5 rounded-full text-xs font-medium transition-all cursor-pointer whitespace-nowrap border ${
+                    isActive
+                      ? "bg-[#109958] text-white border-[#109958]"
+                      : "bg-[#f8faf9] text-[#475569] border-[#e4ebe7] hover:text-[#111827]"
                   }`}
                 >
                   {labels[tabKey]}
@@ -925,63 +1004,79 @@ export default function DashboardPage() {
           </div>
         </div>
 
-        {/* Bar Chart Container */}
-        <div className="h-[190px] w-full pt-1">
+        <div className="h-[195px] w-full pt-2">
           {historicalMonthlyData.length > 0 ? (
             <ResponsiveContainer width="100%" height="100%">
-              <BarChart data={historicalMonthlyData} maxBarSize={44}>
-                <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#1f262b" />
-                <XAxis 
-                  dataKey="month" 
-                  stroke="#717874" 
-                  tick={{ fill: '#717874' }} 
-                  fontSize={11} 
-                  tickLine={false} 
+              <BarChart data={historicalMonthlyData} maxBarSize={84}>
+                <defs>
+                  <linearGradient id="mintBarGrad" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="0%" stopColor="#86efac" />
+                    <stop offset="100%" stopColor="#6ee7b7" />
+                  </linearGradient>
+                </defs>
+                <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#eef2ef" />
+                <XAxis
+                  dataKey="month"
+                  stroke="#94a3b8"
+                  tick={{ fill: "#64748b" }}
+                  fontSize={11}
+                  tickLine={false}
                   axisLine={false}
                   tickFormatter={(val) => {
-                    try { return format(new Date(val + '-01'), 'MMM yy'); } catch { return val; }
+                    try {
+                      return format(new Date(val + "-01"), "MMM");
+                    } catch {
+                      return val;
+                    }
                   }}
                 />
-                <YAxis 
-                  stroke="#717874" 
-                  tick={{ fill: '#717874' }} 
-                  fontSize={10} 
-                  tickLine={false} 
-                  axisLine={false} 
-                  tickFormatter={(value) => formatCompactCurrency(value)} 
-                  width={48} 
+                <YAxis
+                  stroke="#94a3b8"
+                  tick={{ fill: "#64748b" }}
+                  fontSize={10}
+                  tickLine={false}
+                  axisLine={false}
+                  tickFormatter={(value) => formatCompactCurrency(value)}
+                  width={48}
                 />
-                <Tooltip 
-                  contentStyle={{ backgroundColor: '#14181c', borderColor: '#273037', borderRadius: '12px', color: '#fff', fontSize: '12px' }} 
-                  formatter={(val: unknown) => [formatCurrency(Number(val) || 0), historyTab.charAt(0).toUpperCase() + historyTab.slice(1)]}
+                <Tooltip
+                  contentStyle={{
+                    backgroundColor: "#ffffff",
+                    borderColor: "#e4ebe7",
+                    borderRadius: "12px",
+                    color: "#111827",
+                    fontSize: "12px",
+                    boxShadow: "0 8px 24px rgba(15, 23, 42, 0.08)",
+                  }}
+                  cursor={{ fill: "rgba(16, 153, 88, 0.05)" }}
+                  formatter={(val: unknown) => [
+                    formatCurrency(Number(val) || 0),
+                    historyTab.charAt(0).toUpperCase() + historyTab.slice(1),
+                  ]}
                 />
-                <Bar 
-                  dataKey={historyTab} 
-                  name={historyTab.charAt(0).toUpperCase() + historyTab.slice(1)} 
-                  fill={
-                    historyTab === 'expense' ? '#f0444f' : 
-                    historyTab === 'income' ? '#12b76a' : 
-                    historyTab === 'savings' ? '#ffb43b' : 
-                    '#70a7ff'
-                  } 
-                  radius={[6, 6, 0, 0]} 
+                <Bar
+                  dataKey={historyTab}
+                  name={historyTab.charAt(0).toUpperCase() + historyTab.slice(1)}
+                  fill="url(#mintBarGrad)"
+                  radius={[8, 8, 2, 2]}
                 >
-                  <LabelList 
-                    dataKey={historyTab} 
-                    position="top" 
-                    fill="#f4f6f2" 
-                    fontSize={9} 
-                    formatter={(val: unknown) => Number(val) > 0 ? formatCompactCurrency(Number(val) || 0) : ''} 
+                  <LabelList
+                    dataKey={historyTab}
+                    position="top"
+                    fill="#334155"
+                    fontSize={11}
+                    formatter={(val: unknown) => (Number(val) > 0 ? formatCompactCurrency(Number(val) || 0) : "")}
                   />
                 </Bar>
               </BarChart>
             </ResponsiveContainer>
           ) : (
-            <div className="h-full flex items-center justify-center text-xs text-[#8d9590]">No historical data available</div>
+            <div className="h-full flex items-center justify-center text-xs text-[#64748b]">
+              No historical data available
+            </div>
           )}
         </div>
       </div>
-
     </div>
   );
 }

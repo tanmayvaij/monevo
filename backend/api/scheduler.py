@@ -2,7 +2,8 @@ import asyncio
 from datetime import datetime, timezone, timedelta
 from sqlalchemy.orm import Session
 from api.database import SessionLocal
-from api.models import RecurringTransaction, Transaction, User, Task, Account
+from api.models import RecurringTransaction, Transaction, User, Task
+from api.routes import get_finance_summary
 import calendar
 from apscheduler.schedulers.asyncio import AsyncIOScheduler
 from apscheduler.triggers.cron import CronTrigger
@@ -105,8 +106,8 @@ async def send_weekly_emails():
             inc_str = f"{income:,.2f} {currency}"
             exp_str = f"{expenses:,.2f} {currency}"
             
-            accs = db.query(Account).filter(Account.user_id == user.id).all()
-            net_worth = sum(a.balance for a in accs)
+            summary = get_finance_summary(db=db, current_user=user)
+            net_worth = summary["net_worth"]
             nw_str = f"{net_worth:,.2f} {currency}"
             
             date_str = datetime.now(timezone.utc).strftime("%b %d, %Y")
@@ -119,7 +120,8 @@ async def send_weekly_emails():
 _scheduler = AsyncIOScheduler()
 
 async def start_scheduler():
-    # Process recurring transactions every hour
+    # NOTE: recurring_transactions rows are used by the UI as SIP metadata for manual logging;
+    # enabling automatic execution here would duplicate manually logged SIP transfers.
     # _scheduler.add_job(process_recurring_transactions, CronTrigger(minute=0))
     # Send daily emails at 8:00 AM UTC
     _scheduler.add_job(send_daily_emails, CronTrigger(hour=8, minute=0))
@@ -127,6 +129,3 @@ async def start_scheduler():
     _scheduler.add_job(send_weekly_emails, CronTrigger(day_of_week='sun', hour=9, minute=0))
     
     _scheduler.start()
-    
-    # Run once on startup for testing/dev purposes
-    await send_daily_emails()

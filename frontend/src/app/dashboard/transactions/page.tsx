@@ -1,9 +1,11 @@
+/* eslint-disable @next/next/no-img-element */
 "use client";
 
 import React, { useState, useMemo, useRef, useEffect } from "react";
 import useSWR, { mutate } from "swr";
 import fetcher from "@/lib/fetcher";
 import api from "@/lib/api";
+import { getCategoryVisuals3D } from "@/lib/categories";
 import { format } from "date-fns";
 import { 
   Receipt, 
@@ -270,29 +272,7 @@ export default function TransactionsPage() {
   };
 
   const getCategoryVisuals = (tx: Transaction) => {
-    let icon = '📝';
-    let bg = 'bg-[#1c2126] text-[#8d9590]';
-    const cat = (tx.category || '').toLowerCase();
-    if (cat.includes('food') || cat.includes('dining') || cat.includes('restaurant')) {
-      icon = '🍲'; bg = 'bg-[#ff5a5f]/10 text-[#ff5a5f]';
-    } else if (cat.includes('grocer')) {
-      icon = '🛒'; bg = 'bg-[#70a7ff]/10 text-[#70a7ff]';
-    } else if (cat.includes('transport') || cat.includes('fuel')) {
-      icon = '🚗'; bg = 'bg-[#ffb43b]/10 text-[#ffb43b]';
-    } else if (cat.includes('family') || cat.includes('transfer')) {
-      icon = '🔁'; bg = 'bg-[#a989ff]/10 text-[#a989ff]';
-    } else if (cat.includes('health')) {
-      icon = '🏥'; bg = 'bg-[#ff5a5f]/10 text-[#ff5a5f]';
-    } else if (tx.type === 'income') {
-      icon = '💰'; bg = 'bg-[#12b76a]/15 text-[#12b76a]';
-    } else if (cat.includes('work') || cat.includes('salary')) {
-      icon = '💼'; bg = 'bg-[#12b76a]/15 text-[#12b76a]';
-    } else if (cat.includes('invest') || tx.type === 'investment') {
-      icon = '📈'; bg = 'bg-[#70a7ff]/10 text-[#70a7ff]';
-    } else if (cat.includes('shopping')) {
-      icon = '🛍️'; bg = 'bg-[#ff5a5f]/10 text-[#ff5a5f]';
-    }
-    return { icon, bg };
+    return getCategoryVisuals3D(tx.category, tx.type);
   };
 
   const isRowNegative = (tx: Transaction) => {
@@ -325,25 +305,25 @@ export default function TransactionsPage() {
     <div className="w-full space-y-4 sm:space-y-6 pb-2 sm:pb-4">
       
       {/* 1. TOP HEADER & PRIMARY ACTIONS */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 sm:gap-5 pb-3.5 sm:pb-5 border-b border-[#1f262b]">
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 sm:gap-5 pb-3.5 sm:pb-5 border-b border-[#e4ebe7]">
         {/* Left: Branding, Title & Context */}
         <div className="flex items-start sm:items-center gap-3 sm:gap-4">
-          <div className="w-10 h-10 sm:w-12 sm:h-12 rounded-xl sm:rounded-2xl bg-gradient-to-br from-[#1a2127] to-[#12161a] border border-[#2a343d] flex items-center justify-center text-[#b7ff45] shadow-[0_0_20px_rgba(183,255,69,0.08)] shrink-0">
-            <Receipt className="w-5 h-5 sm:w-6 sm:h-6" />
+          <div className="w-10 h-10 sm:w-12 sm:h-12 rounded-xl sm:rounded-2xl bg-[#fef5e7] border border-[#faddb5] flex items-center justify-center p-2 shadow-xs shrink-0">
+            <img src="/icons_3d/owed.png" alt="Transactions" className="w-full h-full object-contain" />
           </div>
           <div>
             <div className="flex items-center gap-2 mb-0.5 sm:mb-1">
-              <span className="text-[10px] font-semibold uppercase tracking-wider text-[#8d9590]">Activity & Ledger</span>
-              <span className="text-[#36413a]">•</span>
-              <span className="inline-flex items-center gap-1.5 text-[11px] font-medium text-[#b7ff45] bg-[#17241b] border border-[#263c26] px-2 py-0.5 rounded-full">
-                <span className="w-1.5 h-1.5 rounded-full bg-[#b7ff45] animate-pulse" />
+              <span className="text-[10px] font-semibold uppercase tracking-wider text-[#64748b]">Activity & Ledger</span>
+              <span className="text-[#cbd5e1]">•</span>
+              <span className="inline-flex items-center gap-1.5 text-[11px] font-medium text-[#109958] bg-[#e2f5eb] border border-[#c5ebd7] px-2 py-0.5 rounded-full">
+                <span className="w-1.5 h-1.5 rounded-full bg-[#109958] animate-pulse" />
                 {transactions.length} Total Records
               </span>
             </div>
-            <h1 className="text-xl sm:text-2xl md:text-3xl font-extrabold tracking-tight text-[#f4f6f2]">
+            <h1 className="text-xl sm:text-2xl md:text-3xl font-extrabold tracking-tight text-[#111827]">
               Transactions
             </h1>
-            <p className="text-xs sm:text-sm text-[#8d9590] mt-0.5 max-w-xl leading-relaxed">
+            <p className="text-xs sm:text-sm text-[#64748b] mt-0.5 max-w-xl leading-relaxed">
               Search, filter, inspect, and manage financial activity, running ledgers, and splits.
             </p>
           </div>
@@ -355,7 +335,7 @@ export default function TransactionsPage() {
           <Button 
             variant="outline" 
             onClick={exportToCSV}
-            className="w-full md:w-auto h-9 sm:h-10 px-3 sm:px-3.5 rounded-xl border-[#2a323a] bg-[#14181c] hover:bg-[#1a2026] text-[#8d9590] hover:text-[#f4f6f2] text-xs font-semibold gap-1.5 cursor-pointer shadow-sm flex items-center justify-center"
+            className="w-full md:w-auto h-9 sm:h-10 px-3 sm:px-3.5 rounded-xl border-[#e4ebe7] bg-white hover:bg-[#f6f9f7] text-[#334155] hover:text-[#111827] text-xs font-semibold gap-1.5 cursor-pointer shadow-2xs flex items-center justify-center"
           >
             <Download className="w-4 h-4" />
             <span>Export CSV</span>
@@ -369,7 +349,7 @@ export default function TransactionsPage() {
           }}>
             <Button 
               variant="outline" 
-              className="w-full md:w-auto h-9 sm:h-10 px-3 sm:px-3.5 rounded-xl border-[#2a323a] bg-[#14181c] hover:bg-[#1a2026] text-[#8d9590] hover:text-[#f4f6f2] text-xs font-semibold gap-1.5 cursor-pointer shadow-sm flex items-center justify-center"
+              className="w-full md:w-auto h-9 sm:h-10 px-3 sm:px-3.5 rounded-xl border-[#e4ebe7] bg-white hover:bg-[#f6f9f7] text-[#334155] hover:text-[#111827] text-xs font-semibold gap-1.5 cursor-pointer shadow-2xs flex items-center justify-center"
             >
               <ArrowLeftRight className="w-4 h-4" />
               <span>Transfer</span>
@@ -382,7 +362,7 @@ export default function TransactionsPage() {
             mutate('/finance/summary');
             mutate('/accounts');
           }}>
-            <Button className="col-span-2 md:col-span-1 primary !bg-[#b7ff45] hover:!bg-[#c8ff5e] !text-[#10130f] !border-[#b7ff45] h-9.5 sm:h-10 px-4 rounded-xl font-bold !text-[13px] sm:!text-[15px] border-0 shadow-[0_2px_14px_rgba(183,255,69,0.3)] hover:shadow-[0_4px_22px_rgba(183,255,69,0.45)] active:scale-[0.98] transition-all flex items-center justify-center gap-2 cursor-pointer w-full md:w-auto">
+            <Button className="col-span-2 md:col-span-1 primary !bg-[#109958] hover:!bg-[#0d854b] !text-white !border-[#109958] h-9.5 sm:h-10 px-4 rounded-xl font-bold !text-[13px] sm:!text-[15px] border-0 shadow-xs hover:shadow-sm active:scale-[0.98] transition-all flex items-center justify-center gap-2 cursor-pointer w-full md:w-auto">
               <Plus className="w-4.5 h-4.5 stroke-[2.5]" />
               <span className="font-bold tracking-tight">Add Transaction</span>
             </Button>
@@ -392,34 +372,34 @@ export default function TransactionsPage() {
 
       {/* 2. SUMMARY MINI METRICS */}
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 sm:gap-3.5">
-        <div className="bg-[#14181c] border border-[#222930] rounded-xl p-3.5 flex items-center justify-between">
+        <div className="bg-white border border-[#e4ebe7] rounded-2xl p-4 flex items-center justify-between shadow-[0_1px_6px_rgba(15,23,42,0.03)]">
           <div>
-            <span className="text-[10px] text-[#8d9590] uppercase font-semibold tracking-wider">Filtered Inflow</span>
-            <div className="text-lg font-bold text-[#12b76a] mt-0.5">{formatCurrency(totalInflow)}</div>
+            <span className="text-[10px] text-[#64748b] uppercase font-semibold tracking-wider">Filtered Inflow</span>
+            <div className="text-lg font-bold text-[#109958] mt-0.5">{formatCurrency(totalInflow)}</div>
           </div>
-          <div className="w-8 h-8 rounded-lg bg-[#14261b] text-[#12b76a] flex items-center justify-center">
+          <div className="w-9 h-9 rounded-xl bg-[#e2f5eb] text-[#109958] flex items-center justify-center">
             <ArrowUpRight className="w-4 h-4" />
           </div>
         </div>
 
-        <div className="bg-[#14181c] border border-[#222930] rounded-xl p-3.5 flex items-center justify-between">
+        <div className="bg-white border border-[#e4ebe7] rounded-2xl p-4 flex items-center justify-between shadow-[0_1px_6px_rgba(15,23,42,0.03)]">
           <div>
-            <span className="text-[10px] text-[#8d9590] uppercase font-semibold tracking-wider">Filtered Outflow</span>
-            <div className="text-lg font-bold text-[#f0444f] mt-0.5">{formatCurrency(totalOutflow)}</div>
+            <span className="text-[10px] text-[#64748b] uppercase font-semibold tracking-wider">Filtered Outflow</span>
+            <div className="text-lg font-bold text-[#ef4444] mt-0.5">{formatCurrency(totalOutflow)}</div>
           </div>
-          <div className="w-8 h-8 rounded-lg bg-[#2e191b] text-[#f0444f] flex items-center justify-center">
+          <div className="w-9 h-9 rounded-xl bg-[#fdeeee] text-[#ef4444] flex items-center justify-center">
             <ArrowDownRight className="w-4 h-4" />
           </div>
         </div>
 
-        <div className="bg-[#14181c] border border-[#222930] rounded-xl p-3.5 flex items-center justify-between">
+        <div className="bg-white border border-[#e4ebe7] rounded-2xl p-4 flex items-center justify-between shadow-[0_1px_6px_rgba(15,23,42,0.03)]">
           <div>
-            <span className="text-[10px] text-[#8d9590] uppercase font-semibold tracking-wider">Net Cash Flow</span>
-            <div className={`text-lg font-bold mt-0.5 ${netMovement >= 0 ? 'text-[#12b76a]' : 'text-[#f0444f]'}`}>
+            <span className="text-[10px] text-[#64748b] uppercase font-semibold tracking-wider">Net Cash Flow</span>
+            <div className={`text-lg font-bold mt-0.5 ${netMovement >= 0 ? 'text-[#109958]' : 'text-[#ef4444]'}`}>
               {netMovement >= 0 ? '+' : ''}{formatCurrency(netMovement)}
             </div>
           </div>
-          <div className={`w-8 h-8 rounded-lg flex items-center justify-center ${netMovement >= 0 ? 'bg-[#14261b] text-[#12b76a]' : 'bg-[#2e191b] text-[#f0444f]'}`}>
+          <div className={`w-9 h-9 rounded-xl flex items-center justify-center ${netMovement >= 0 ? 'bg-[#e2f5eb] text-[#109958]' : 'bg-[#fdeeee] text-[#ef4444]'}`}>
             <Receipt className="w-4 h-4" />
           </div>
         </div>
@@ -428,7 +408,7 @@ export default function TransactionsPage() {
       {/* 3. CONTROLS TOOLBAR: TABS + FILTERS */}
       <div className="space-y-3">
         {/* Type Filter Tabs */}
-        <div className="flex items-center gap-1.5 overflow-x-auto scrollbar-none py-1 border-b border-[#1f262b] pb-3">
+        <div className="flex items-center gap-1.5 overflow-x-auto scrollbar-none py-1 border-b border-[#e4ebe7] pb-3">
           {[
             { id: "all", label: "All Activity", count: transactions.length },
             { id: "expense", label: "Expenses", count: transactions.filter(t => t.type === 'expense').length },
@@ -443,13 +423,13 @@ export default function TransactionsPage() {
                 onClick={() => setTypeFilter(tab.id as TypeFilter)}
                 className={`flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-medium transition-all shrink-0 cursor-pointer ${
                   isActive 
-                    ? 'bg-[#1e2820] text-[#b7ff45] border border-[#2f432d] shadow-sm font-semibold' 
-                    : 'text-[#8d9590] hover:text-[#e2e7e3] hover:bg-[#15191d] border border-transparent'
+                    ? 'bg-[#e2f5eb] text-[#109958] border border-[#c5ebd7] shadow-sm font-semibold' 
+                    : 'text-[#64748b] hover:text-[#111827] hover:bg-white border border-transparent'
                 }`}
               >
                 <span>{tab.label}</span>
                 <span className={`text-[10px] px-1.5 py-0.5 rounded-full font-semibold ${
-                  isActive ? 'bg-[#2b3a2a] text-[#b7ff45]' : 'bg-[#1a2024] text-[#717874]'
+                  isActive ? 'bg-[#c5ebd7] text-[#109958]' : 'bg-[#e2e8f0] text-[#64748b]'
                 }`}>
                   {tab.count}
                 </span>
@@ -462,26 +442,26 @@ export default function TransactionsPage() {
         <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
           {/* Search Input */}
           <div className="relative flex-1 max-w-md group">
-            <Search className="w-4 h-4 text-[#8d9590] group-focus-within:text-[#b7ff45] absolute left-3.5 top-1/2 -translate-y-1/2 transition-colors pointer-events-none" />
+            <Search className="w-4 h-4 text-[#64748b] group-focus-within:text-[#109958] absolute left-3.5 top-1/2 -translate-y-1/2 transition-colors pointer-events-none" />
             <input 
               ref={searchInputRef}
               type="text" 
               placeholder="Search by description, merchant, category..." 
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              className="h-10 w-full pl-10 pr-14 bg-[#14181c] border border-[#273037] hover:border-[#38444e] focus:border-[#b7ff45]/70 focus:ring-2 focus:ring-[#b7ff45]/15 rounded-xl text-xs sm:text-sm text-[#f4f6f2] placeholder-[#6e7671] outline-none transition-all shadow-inner"
+              className="h-10 w-full pl-10 pr-14 bg-white border border-[#e4ebe7] hover:border-[#cbd5e1] focus:border-[#109958] focus:ring-2 focus:ring-[#109958]/15 rounded-xl text-xs sm:text-sm text-[#111827] placeholder-[#94a3b8] outline-none transition-all shadow-inner"
             />
             <div className="absolute right-3 top-1/2 -translate-y-1/2 flex items-center gap-1">
               {searchQuery ? (
                 <button 
                   onClick={() => setSearchQuery("")} 
-                  className="text-[#8d9590] hover:text-[#f4f6f2] p-1 rounded-md transition-colors cursor-pointer"
+                  className="text-[#64748b] hover:text-[#111827] p-1 rounded-md transition-colors cursor-pointer"
                   aria-label="Clear search"
                 >
                   <X className="w-3.5 h-3.5" />
                 </button>
               ) : (
-                <kbd className="hidden sm:inline-flex items-center px-1.5 py-0.5 text-[10px] font-mono text-[#717874] bg-[#1a2026] rounded border border-[#2a333c] select-none pointer-events-none">
+                <kbd className="hidden sm:inline-flex items-center px-1.5 py-0.5 text-[10px] font-mono text-[#64748b] bg-[#f6f9f7] rounded border border-[#e2e8f0] select-none pointer-events-none">
                   ⌘K
                 </kbd>
               )}
@@ -493,7 +473,7 @@ export default function TransactionsPage() {
             {/* Account Selector */}
             <div className="relative">
               <select 
-                className="h-10 pl-3 pr-8 bg-[#14181c] border border-[#273037] hover:border-[#38444e] rounded-xl text-xs text-[#d3d8d4] font-medium outline-none cursor-pointer appearance-none transition-all"
+                className="h-10 pl-3 pr-8 bg-white border border-[#e4ebe7] hover:border-[#cbd5e1] rounded-xl text-xs text-[#111827] font-medium outline-none cursor-pointer appearance-none transition-all"
                 value={selectedAccount} 
                 onChange={e => setSelectedAccount(e.target.value)}
               >
@@ -504,7 +484,7 @@ export default function TransactionsPage() {
                   </option>
                 ))}
               </select>
-              <div className="absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none text-[#717874] text-[10px]">
+              <div className="absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none text-[#64748b] text-[10px]">
                 ▼
               </div>
             </div>
@@ -512,7 +492,7 @@ export default function TransactionsPage() {
             {/* Month Selector */}
             <div className="relative">
               <select 
-                className="h-10 pl-3 pr-8 bg-[#14181c] border border-[#273037] hover:border-[#38444e] rounded-xl text-xs text-[#d3d8d4] font-medium outline-none cursor-pointer appearance-none transition-all"
+                className="h-10 pl-3 pr-8 bg-white border border-[#e4ebe7] hover:border-[#cbd5e1] rounded-xl text-xs text-[#111827] font-medium outline-none cursor-pointer appearance-none transition-all"
                 value={selectedMonth} 
                 onChange={e => setSelectedMonth(e.target.value)}
               >
@@ -523,7 +503,7 @@ export default function TransactionsPage() {
                   </option>
                 ))}
               </select>
-              <div className="absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none text-[#717874] text-[10px]">
+              <div className="absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none text-[#64748b] text-[10px]">
                 ▼
               </div>
             </div>
@@ -532,14 +512,14 @@ export default function TransactionsPage() {
 
         {/* Search Active Indicator */}
         {searchQuery && (
-          <div className="flex items-center justify-between px-3.5 py-2 rounded-xl bg-[#14181c] border border-[#262e35] text-xs">
-            <div className="flex items-center gap-2 text-[#8d9590]">
-              <Search className="w-3.5 h-3.5 text-[#b7ff45]" />
-              <span>Matching &ldquo;<span className="text-[#f4f6f2] font-semibold">{searchQuery}</span>&rdquo; ({filteredTransactions.length} records found)</span>
+          <div className="flex items-center justify-between px-3.5 py-2 rounded-xl bg-white border border-[#e4ebe7] text-xs">
+            <div className="flex items-center gap-2 text-[#64748b]">
+              <Search className="w-3.5 h-3.5 text-[#109958]" />
+              <span>Matching &ldquo;<span className="text-[#111827] font-semibold">{searchQuery}</span>&rdquo; ({filteredTransactions.length} records found)</span>
             </div>
             <button 
               onClick={() => setSearchQuery("")} 
-              className="text-[#8d9590] hover:text-[#b7ff45] font-medium flex items-center gap-1 transition-colors cursor-pointer"
+              className="text-[#64748b] hover:text-[#109958] font-medium flex items-center gap-1 transition-colors cursor-pointer"
             >
               Clear filter <X className="w-3 h-3" />
             </button>
@@ -548,14 +528,14 @@ export default function TransactionsPage() {
       </div>
 
       {/* 4. THE TRANSACTIONS LEDGER TABLE */}
-      <div className="bg-[#15191d] border border-[#252c32] rounded-2xl overflow-hidden shadow-sm">
+      <div className="bg-white border border-[#e4ebe7] rounded-2xl overflow-hidden shadow-sm">
         {filteredTransactions.length === 0 ? (
           <div className="p-12 text-center flex flex-col items-center justify-center">
-            <div className="w-14 h-14 rounded-2xl bg-[#1a2026] border border-[#28323a] flex items-center justify-center text-[#8d9590] mb-3">
+            <div className="w-14 h-14 rounded-2xl bg-[#f6f9f7] border border-[#e4ebe7] flex items-center justify-center text-[#64748b] mb-3">
               <Receipt className="w-7 h-7" />
             </div>
-            <h4 className="text-base font-bold text-[#f4f6f2]">No transactions found</h4>
-            <p className="text-xs text-[#8d9590] mt-1 max-w-sm">
+            <h4 className="text-base font-bold text-[#111827]">No transactions found</h4>
+            <p className="text-xs text-[#64748b] mt-1 max-w-sm">
               {searchQuery || selectedAccount !== 'all' || selectedMonth !== 'all' || typeFilter !== 'all'
                 ? "No records match your active filter criteria. Try adjusting or clearing your filters."
                 : "You don't have any recorded transactions yet. Start logging expenses or incomes."}
@@ -569,7 +549,7 @@ export default function TransactionsPage() {
                   setSelectedMonth("all");
                   setTypeFilter("all");
                 }}
-                className="mt-4 text-xs h-8 rounded-lg border-[#2e3740] hover:bg-[#1f262d] text-[#b7ff45]"
+                className="mt-4 text-xs h-8 rounded-lg border-[#e4ebe7] hover:bg-[#e2f5eb]/60 text-[#109958]"
               >
                 Reset all filters
               </Button>
@@ -579,7 +559,7 @@ export default function TransactionsPage() {
           <div className="overflow-x-auto">
             <table className="w-full text-left border-collapse">
               <thead>
-                <tr className="border-b border-[#22292f] bg-[#121619]/60 text-[11px] font-semibold uppercase tracking-wider text-[#7e8783]">
+                <tr className="border-b border-[#e4ebe7] bg-[#f8faf9] text-[11px] font-semibold uppercase tracking-wider text-[#64748b]">
                   <th className="py-3 px-4">Date</th>
                   <th className="py-3 px-4">Description</th>
                   <th className="py-3 px-4 hidden md:table-cell">Account</th>
@@ -590,33 +570,33 @@ export default function TransactionsPage() {
                   <th className="py-3 px-4 text-right">Actions</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-[#1e2429] text-xs">
+              <tbody className="divide-y divide-[#eef2ef] text-xs">
                 {paginatedTransactions.map((tx: Transaction) => {
                   const isNegative = isRowNegative(tx);
-                  const { icon, bg } = getCategoryVisuals(tx);
+                  const { iconSrc, bg } = getCategoryVisuals(tx);
                   const fromAcc = accounts.find(a => a.id === tx.account_id);
                   const toAcc = accounts.find(a => a.id === tx.to_account_id);
                   const rBalance = getRunningBalance(tx);
 
                   return (
-                    <tr key={tx.id} className="hover:bg-[#1a2026]/70 transition-colors group">
+                    <tr key={tx.id} className="hover:bg-[#f6f9f7]/70 transition-colors group">
                       {/* Date */}
-                      <td className="py-3.5 px-4 text-[#8d9590] whitespace-nowrap">
-                        <div className="font-medium text-[#d1d7d2]">{format(new Date(tx.date), 'MMM d, yyyy')}</div>
-                        <div className="text-[10px] text-[#717874]">{format(new Date(tx.date), 'h:mm a')}</div>
+                      <td className="py-3.5 px-4 text-[#64748b] whitespace-nowrap">
+                        <div className="font-medium text-[#111827]">{format(new Date(tx.date), 'MMM d, yyyy')}</div>
+                        <div className="text-[10px] text-[#64748b]">{format(new Date(tx.date), 'h:mm a')}</div>
                       </td>
 
                       {/* Description & Merchant */}
                       <td className="py-3.5 px-4">
                         <div className="flex items-center gap-3">
-                          <div className={`w-8 h-8 rounded-xl flex items-center justify-center text-sm shrink-0 ${bg}`}>
-                            {icon}
+                          <div className={`w-8 h-8 rounded-xl border flex items-center justify-center p-1.5 shrink-0 ${bg}`}>
+                            <img src={iconSrc} alt="" className="w-full h-full object-contain" />
                           </div>
                           <div className="min-w-0">
-                            <span className="font-semibold text-[#f4f6f2] block truncate group-hover:text-white max-w-[200px] sm:max-w-xs">
+                            <span className="font-semibold text-[#111827] block truncate group-hover:text-[#109958] max-w-[200px] sm:max-w-xs">
                               {tx.description || tx.category || 'Unnamed Transaction'}
                             </span>
-                            <span className="text-[10px] text-[#717874] md:hidden block truncate">
+                            <span className="text-[10px] text-[#64748b] md:hidden block truncate">
                               {fromAcc?.name || 'Account'} {toAcc ? `→ ${toAcc.name}` : ''}
                             </span>
                           </div>
@@ -624,25 +604,26 @@ export default function TransactionsPage() {
                       </td>
 
                       {/* Account */}
-                      <td className="py-3.5 px-4 text-[#8d9590] whitespace-nowrap hidden md:table-cell">
-                        <div className="font-medium text-[#c6ccc8]">{fromAcc?.name || '—'}</div>
+                      <td className="py-3.5 px-4 text-[#64748b] whitespace-nowrap hidden md:table-cell">
+                        <div className="font-medium text-[#334155]">{fromAcc?.name || '—'}</div>
                         {toAcc && (
-                          <div className="text-[10px] text-[#717874] flex items-center gap-1">
+                          <div className="text-[10px] text-[#64748b] flex items-center gap-1">
                             <span>→</span> {toAcc.name}
                           </div>
                         )}
                       </td>
 
                       {/* Category */}
-                      <td className="py-3.5 px-4 text-[#8d9590] whitespace-nowrap hidden sm:table-cell">
-                        <span className="px-2 py-0.5 rounded-md bg-[#191f24] text-[#a4aca6] border border-[#242c33] text-[11px] font-medium">
+                      <td className="py-3.5 px-4 text-[#64748b] whitespace-nowrap hidden sm:table-cell">
+                        <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-[#f1f5f3] text-[#334155] border border-[#e4ebe7] text-[11px] font-medium">
+                          <img src={iconSrc} alt="" className="w-3.5 h-3.5 object-contain" />
                           {tx.category || 'General'}
                         </span>
                       </td>
 
                       {/* Type */}
                       <td className="py-3.5 px-4 whitespace-nowrap">
-                        <span className="text-[11px] capitalize text-[#8d9590] font-medium">
+                        <span className="text-[11px] capitalize text-[#64748b] font-medium">
                           {tx.category === 'Balance Adjustment' 
                             ? 'Adjustment' 
                             : (tx.category || '').includes('Split') 
@@ -659,7 +640,7 @@ export default function TransactionsPage() {
                       </td>
 
                       {/* Running Balance */}
-                      <td className="py-3.5 px-4 text-right text-[#8d9590] font-mono text-[11px] whitespace-nowrap hidden lg:table-cell">
+                      <td className="py-3.5 px-4 text-right text-[#64748b] font-mono text-[11px] whitespace-nowrap hidden lg:table-cell">
                         {rBalance}
                       </td>
 
@@ -676,7 +657,7 @@ export default function TransactionsPage() {
                           />
                           <button 
                             onClick={() => setDeleteConfirmId(tx.id)} 
-                            className="h-8 w-8 inline-flex items-center justify-center rounded-lg text-[#717874] hover:text-[#f0444f] hover:bg-[#281a1d] transition-colors cursor-pointer"
+                            className="h-8 w-8 inline-flex items-center justify-center rounded-lg text-[#64748b] hover:text-[#ef4444] hover:bg-[#fdeeee] transition-colors cursor-pointer"
                             title="Delete transaction"
                             aria-label="Delete transaction"
                           >
@@ -694,9 +675,9 @@ export default function TransactionsPage() {
 
         {/* 5. PAGINATION & TOTALS FOOTER */}
         {filteredTransactions.length > 0 && (
-          <div className="p-4 border-t border-[#22292f] bg-[#121619]/40 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-[#8d9590]">
+          <div className="p-4 border-t border-[#e4ebe7] bg-[#f8faf9] flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-[#64748b]">
             <div>
-              Showing <b className="text-[#f4f6f2]">{((currentPage - 1) * itemsPerPage) + 1}</b> to <b className="text-[#f4f6f2]">{Math.min(currentPage * itemsPerPage, filteredTransactions.length)}</b> of <b className="text-[#f4f6f2]">{filteredTransactions.length}</b> transactions
+              Showing <b className="text-[#111827]">{((currentPage - 1) * itemsPerPage) + 1}</b> to <b className="text-[#111827]">{Math.min(currentPage * itemsPerPage, filteredTransactions.length)}</b> of <b className="text-[#111827]">{filteredTransactions.length}</b> transactions
             </div>
 
             <div className="flex items-center gap-1.5">
@@ -705,11 +686,11 @@ export default function TransactionsPage() {
                 size="sm"
                 onClick={() => setCurrentPage(p => Math.max(1, p - 1))}
                 disabled={currentPage === 1}
-                className="h-8 px-2.5 rounded-lg border-[#273037] bg-[#14181c] text-[#8d9590] hover:text-white disabled:opacity-40"
+                className="h-8 px-2.5 rounded-lg border-[#e4ebe7] bg-white text-[#64748b] hover:text-[#111827] disabled:opacity-40"
               >
                 <ChevronLeft className="w-3.5 h-3.5 mr-1" /> Prev
               </Button>
-              <span className="px-3 py-1 font-semibold text-[#f4f6f2] bg-[#1a2026] rounded-lg border border-[#273037]">
+              <span className="px-3 py-1 font-semibold text-[#111827] bg-[#f6f9f7] rounded-lg border border-[#e4ebe7]">
                 {currentPage} / {totalPages}
               </span>
               <Button
@@ -717,7 +698,7 @@ export default function TransactionsPage() {
                 size="sm"
                 onClick={() => setCurrentPage(p => Math.min(totalPages, p + 1))}
                 disabled={currentPage === totalPages}
-                className="h-8 px-2.5 rounded-lg border-[#273037] bg-[#14181c] text-[#8d9590] hover:text-white disabled:opacity-40"
+                className="h-8 px-2.5 rounded-lg border-[#e4ebe7] bg-white text-[#64748b] hover:text-[#111827] disabled:opacity-40"
               >
                 Next <ChevronRight className="w-3.5 h-3.5 ml-1" />
               </Button>
