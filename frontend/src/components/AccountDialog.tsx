@@ -36,7 +36,7 @@ const CREDIT_CARDS = [
   "Amazon Pay ICICI Credit Card", "Amazon Pay Later", "Slice Credit Card", "Stable Money Suryoday Credit Card",
   "HDFC Millennia Credit Card", "HDFC Regalia Credit Card", "HDFC Credit Card", 
   "SBI SimplyCLICK Credit Card", "SBI SimplySAVE Credit Card", "SBI Credit Card",
-  "ICICI Coral Credit Card", "ICICI Platinum Credit Card", "ICICI Credit Card", 
+  "ICICI Coral Credit Card", "ICICI HPCL Coral Credit Card", "ICICI Platinum Credit Card", "ICICI Credit Card", 
   "Axis Flipkart Credit Card", "Axis Ace Credit Card", "Axis Credit Card",
   "Kotak League Credit Card", "Kotak Credit Card", 
   "IndusInd Tiger Credit Card", "IndusInd Legend Credit Card", "IndusInd Credit Card", 

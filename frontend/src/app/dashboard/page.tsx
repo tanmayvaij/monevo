@@ -1004,10 +1004,14 @@ export default function DashboardPage() {
           </div>
         </div>
 
-        <div className="h-[195px] w-full pt-2">
+        <div className="h-[210px] w-full pt-2">
           {historicalMonthlyData.length > 0 ? (
             <ResponsiveContainer width="100%" height="100%">
-              <BarChart data={historicalMonthlyData} maxBarSize={84}>
+              <BarChart
+                data={historicalMonthlyData}
+                maxBarSize={84}
+                margin={{ top: 24, right: 8, left: 0, bottom: 0 }}
+              >
                 <defs>
                   <linearGradient id="mintBarGrad" x1="0" y1="0" x2="0" y2="1">
                     <stop offset="0%" stopColor="#86efac" />
@@ -1063,8 +1067,10 @@ export default function DashboardPage() {
                   <LabelList
                     dataKey={historyTab}
                     position="top"
-                    fill="#334155"
+                    offset={8}
+                    fill="#1e293b"
                     fontSize={11}
+                    fontWeight={600}
                     formatter={(val: unknown) => (Number(val) > 0 ? formatCompactCurrency(Number(val) || 0) : "")}
                   />
                 </Bar>

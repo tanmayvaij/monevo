@@ -1,12 +1,7 @@
 import axios from 'axios';
 
-const defaultApiUrl =
-  typeof window !== 'undefined' && window.location.hostname === '127.0.0.1'
-    ? 'http://127.0.0.1:8000/api'
-    : 'http://localhost:8000/api';
-
 const api = axios.create({
-  baseURL: process.env.NEXT_PUBLIC_API_URL || defaultApiUrl,
+  baseURL: process.env.NEXT_PUBLIC_API_URL || '/api',
 });
 
 api.interceptors.request.use((config) => {

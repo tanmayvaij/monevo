@@ -24,11 +24,14 @@ fn wait_for_port(port: u16, timeout_secs: u64) -> bool {
     false
 }
 
-fn find_repo_root() -> Option<PathBuf> {
+fn find_frontend_dir() -> Option<PathBuf> {
     let mut dir = std::env::current_dir().ok()?;
     for _ in 0..5 {
-        if dir.join("backend").is_dir() && dir.join("frontend").is_dir() {
+        if dir.join("package.json").is_file() && dir.join("src").is_dir() {
             return Some(dir);
+        }
+        if dir.join("frontend").join("package.json").is_file() {
+            return Some(dir.join("frontend"));
         }
         if !dir.pop() {
             break;
@@ -38,35 +41,9 @@ fn find_repo_root() -> Option<PathBuf> {
 }
 
 fn ensure_services(children: &mut Vec<Child>) {
-    let Some(root) = find_repo_root() else {
+    let Some(frontend_dir) = find_frontend_dir() else {
         return;
     };
-
-    let backend_dir = root.join("backend");
-    let frontend_dir = root.join("frontend");
-
-    if !is_port_open(8000) && backend_dir.is_dir() {
-        let venv_uvicorn = backend_dir.join(".venv/bin/uvicorn");
-        let cmd = if venv_uvicorn.exists() {
-            Command::new(venv_uvicorn)
-                .args(["main:app", "--host", "127.0.0.1", "--port", "8000"])
-                .current_dir(&backend_dir)
-                .stdout(Stdio::null())
-                .stderr(Stdio::null())
-                .spawn()
-        } else {
-            Command::new("uv")
-                .args(["run", "uvicorn", "main:app", "--host", "127.0.0.1", "--port", "8000"])
-                .current_dir(&backend_dir)
-                .stdout(Stdio::null())
-                .stderr(Stdio::null())
-                .spawn()
-        };
-        if let Ok(child) = cmd {
-            children.push(child);
-            let _ = wait_for_port(8000, 30);
-        }
-    }
 
     if !is_port_open(3000) && frontend_dir.is_dir() {
         let has_build = frontend_dir.join(".next/BUILD_ID").exists();
